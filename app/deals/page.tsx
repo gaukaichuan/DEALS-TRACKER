@@ -4,12 +4,16 @@ import { useState, useEffect } from 'react';
 export default function DealsPage() {
   const [deals, setDeals] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
+  
+  // Initialize probability and estimatedRevenue as empty strings to match HTML input behavior
   const [formData, setFormData] = useState({
-    customerId: 'dummy-customer', openDate: '', projectStartDate: '', projectClosedDate: '',
-    probability: 50, estimatedRevenue: 0, quotationSent: false, rating: 'COLD', description: ''
+    customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '',
+    probability: '', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: ''
   });
 
-  useEffect(() => { fetch('/api/deals').then(res => res.json()).then(setDeals); }, []);
+  useEffect(() => { 
+    fetch('/api/deals').then(res => res.json()).then(setDeals).catch(console.error); 
+  }, []);
 
   const calculateDuration = (start: string, end: string | null) => {
     if (!end) return 'Ongoing';
@@ -19,12 +23,25 @@ export default function DealsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Convert strings to numbers right before sending to the API
+    const payload = {
+      ...formData,
+      probability: parseInt(formData.probability) || 0,
+      estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0,
+    };
+
     const res = await fetch('/api/deals', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData),
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json' }, 
+      body: JSON.stringify(payload),
     });
+    
     if (res.ok) {
       setDeals([await res.json(), ...deals]);
       setShowForm(false);
+      // Reset form
+      setFormData({ customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '', probability: '', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '' });
     }
   };
 
@@ -39,7 +56,7 @@ export default function DealsPage() {
 
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-gray-50 p-6 rounded-lg shadow mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input type="text" required placeholder="Customer ID (or name for now)" className="border p-2 rounded" 
+          <input type="text" required placeholder="Customer Name" className="border p-2 rounded" 
             value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})} />
           <input type="date" required className="border p-2 rounded" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} />
           <input type="date" required className="border p-2 rounded" value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
