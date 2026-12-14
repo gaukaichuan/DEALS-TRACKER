@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rating {
+  HOT
+  WARM
+  COLD
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  companyName   String
+  pic           String
+  businessPhone String
+  address       String
+  email         String   @unique
+  deals         Deal[]
+}
+
+model Deal {
+  id                String   @id @default(cuid())
+  customerId        String
+  customer          Customer @relation(fields: [customerId], references: [id])
+  openDate          DateTime
+  projectStartDate  DateTime
+  projectClosedDate DateTime?
+  probability       Int
+  estimatedRevenue  Float
+  quotationSent     Boolean  @default(false)
+  rating            Rating   @default(COLD)
+  description       String   @default("")
+  createdAt         DateTime @default(now())
+}
