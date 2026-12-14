@@ -21,7 +21,7 @@ export default function Dashboard() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-          <p className="text-slate-500 mt-1">Welcome back! Here's what's happening with your business today.</p>
+          <p className="text-slate-500 mt-1">Welcome back! Here is what is happening with your business today.</p>
         </div>
         <div className="flex gap-3">
           <Link href="/customers" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">
@@ -46,7 +46,7 @@ export default function Dashboard() {
         <p className="text-slate-500 text-sm max-w-md mx-auto mb-6">
           Start by adding your first customer or logging a new deal opportunity using the buttons above.
         </p>
-     0</div>
+      </div>
     </div>
   );
 }
