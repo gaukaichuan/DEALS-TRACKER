@@ -3,9 +3,9 @@ import { useState, useEffect } from 'react';
 
 export default function DealsPage() {
   const [deals, setDeals] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
   
-  // Initialize probability and estimatedRevenue as empty strings to match HTML input behavior
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '',
     probability: '', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: ''
@@ -13,6 +13,7 @@ export default function DealsPage() {
 
   useEffect(() => { 
     fetch('/api/deals').then(res => res.json()).then(setDeals).catch(console.error); 
+    fetch('/api/customers').then(res => res.json()).then(setCustomers).catch(console.error);
   }, []);
 
   const calculateDuration = (start: string, end: string | null) => {
@@ -23,8 +24,6 @@ export default function DealsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Convert strings to numbers right before sending to the API
     const payload = {
       ...formData,
       probability: parseInt(formData.probability) || 0,
@@ -40,13 +39,12 @@ export default function DealsPage() {
     if (res.ok) {
       setDeals([await res.json(), ...deals]);
       setShowForm(false);
-      // Reset form
       setFormData({ customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '', probability: '', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '' });
     }
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto font-sans">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Deals / Opportunities</h1>
         <button onClick={() => setShowForm(!showForm)} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
@@ -55,9 +53,11 @@ export default function DealsPage() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-gray-50 p-6 rounded-lg shadow mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input type="text" required placeholder="Customer Name" className="border p-2 rounded" 
-            value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})} />
+        <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <select required className="border p-2 rounded" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
+            <option value="">Select Customer...</option>
+            {customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
+          </select>
           <input type="date" required className="border p-2 rounded" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} />
           <input type="date" required className="border p-2 rounded" value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
           <input type="date" className="border p-2 rounded" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} />
@@ -68,7 +68,7 @@ export default function DealsPage() {
             <option value="WARM">⚠️ WARM</option>
             <option value="COLD">❄️ COLD</option>
           </select>
-          <label className="flex items-center space-x-2 border p-2 rounded bg-white">
+          <label className="flex items-center space-x-2 border p-2 rounded bg-gray-50">
             <input type="checkbox" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} />
             <span>Quotation Sent</span>
           </label>
@@ -92,7 +92,7 @@ export default function DealsPage() {
           <tbody>
             {deals.map((deal) => (
               <tr key={deal.id} className="border-t hover:bg-gray-50">
-                <td className="p-3">{deal.customer?.companyName || deal.customerId}</td>
+                <td className="p-3 font-medium">{deal.customer?.companyName || 'Unknown'}</td>
                 <td className="p-3 text-sm text-gray-600">{calculateDuration(deal.projectStartDate, deal.projectClosedDate)}</td>
                 <td className="p-3">{deal.probability}%</td>
                 <td className="p-3">${Number(deal.estimatedRevenue).toLocaleString()}</td>
@@ -106,7 +106,7 @@ export default function DealsPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </div
     </div>
   );
 }
