@@ -16,27 +16,32 @@ export default function EmployeesPage() {
       .catch(console.error); 
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     
-    const res = await fetch('/api/employees', { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' }, 
-      body: JSON.stringify(form) 
-    });
-    
-    if (res.ok) {
-      const newEmployee = await res.json();
-      setEmployees([newEmployee, ...employees]);
-      setShowForm(false);
-      setForm({ name: '', department: '', email: '', mobilePhone: '', address: '' });
-    } else {
-      const errData = await res.json();
-      setError(errData.error || 'Failed to save employee. Please try again.');
+    try {
+      const res = await fetch('/api/employees', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify(form) 
+      });
+      
+      if (res.ok) {
+        const newEmployee = await res.json();
+        setEmployees([newEmployee, ...employees]);
+        setShowForm(false);
+        setForm({ name: '', department: '', email: '', mobilePhone: '', address: '' });
+      } else {
+        const errData = await res.json();
+        setError(errData.error || 'Failed to save. Check console for details.');
+        alert('Failed to save: ' + (errData.error || 'Unknown error'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Network error. Please try again.');
     }
   };
-
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
