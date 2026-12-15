@@ -1,168 +1,153 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function InsightsPage() {
   const [deals, setDeals] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch('/api/deals')
       .then(res => res.json())
       .then(data => {
-        // Only forecast OPEN deals (deals that haven't been closed yet)
-        const openDeals = Array.isArray(data) ? data.filter(d => !d.projectClosedDate) : [];
-        setDeals(openDeals);
-        setIsLoading(false);
+        setDeals(Array.isArray(data) ? data : []);
+        setLoading(false);
       })
-      .catch(console.error);
+      .catch(err => { console.error(err); setLoading(false); });
   }, []);
 
-  // Helper to format currency
-  const formatMoney = (amount: number) => 'RM ' + Math.round(amount).toLocaleString();
+  const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
 
-  // Calculate totals
-  const totalUnweighted = deals.reduce((sum, d) => sum + Number(d.estimatedRevenue || 0), 0);
-  const totalWeighted = deals.reduce((sum, d) => sum + (Number(d.estimatedRevenue || 0) * (Number(d.probability || 0) / 100)), 0);
-  const avgProbability = deals.length > 0 ? Math.round(deals.reduce((sum, d) => sum + Number(d.probability || 0), 0) / deals.length) : 0;
-
-  // Group by Rating
-  const byRating = {
-    HOT: { unweighted: 0, weighted: 0, count: 0 },
-    WARM: { unweighted: 0, weighted: 0, count: 0 },
-    COLD: { unweighted: 0, weighted: 0, count: 0 },
-  };
+  // Open deals = deals without a closed date
+  const openDeals = deals.filter(d => !d.projectClosedDate);
   
-  deals.forEach(d => {
-    const rev = Number(d.estimatedRevenue || 0);
-    const prob = Number(d.probability || 0);
-    // 👇 TypeScript fix: explicitly tell TS this is a valid key
-    const rating = d.rating as keyof typeof byRating; 
-    
-    if (byRating[rating]) {
-      byRating[rating].unweighted += rev;
-      byRating[rating].weighted += rev * (prob / 100);
-      byRating[rating].count += 1;
-    }
+  // All deals for pipeline calculations (including overdue with past closed dates)
+  const allDealsForPipeline = deals.filter(d => {
+    if (!d.projectClosedDate) return true; // no date = still open
+    const closed = new Date(d.projectClosedDate);
+    const today = new Date(); today.setHours(0,0,0,0);
+    return closed >= today; // future closed dates = still in pipeline
   });
 
-  // Group by Timeframe (Based on Project Closed Date)
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const byTimeframe = {
-    OVERDUE: { unweighted: 0, weighted: 0, count: 0 },
-    NEXT_30: { unweighted: 0, weighted: 0, count: 0 },
-    NEXT_90: { unweighted: 0, weighted: 0, count: 0 },
-    FUTURE: { unweighted: 0, weighted: 0, count: 0 },
-  };
+  const totalPipeline = allDealsForPipeline.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+  const weightedForecast = allDealsForPipeline.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+  const avgProb = allDealsForPipeline.length > 0 ? Math.round(allDealsForPipeline.reduce((s, d) => s + Number(d.probability || 0), 0) / allDealsForPipeline.length) : 0;
 
-  deals.forEach(d => {
-    const rev = Number(d.estimatedRevenue || 0);
-    const prob = Number(d.probability || 0);
-    const weighted = rev * (prob / 100);
-
-    if (!d.projectClosedDate) {
-      byTimeframe.FUTURE.unweighted += rev;
-      byTimeframe.FUTURE.weighted += weighted;
-      byTimeframe.FUTURE.count += 1;
-      return;
-    }
-
-    const closeDate = new Date(d.projectClosedDate);
-    const diffTime = closeDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) {
-      byTimeframe.OVERDUE.unweighted += rev;
-      byTimeframe.OVERDUE.weighted += weighted;
-      byTimeframe.OVERDUE.count += 1;
-    } else if (diffDays <= 30) {
-      byTimeframe.NEXT_30.unweighted += rev;
-      byTimeframe.NEXT_30.weighted += weighted;
-      byTimeframe.NEXT_30.count += 1;
-    } else if (diffDays <= 90) {
-      byTimeframe.NEXT_90.unweighted += rev;
-      byTimeframe.NEXT_90.weighted += weighted;
-      byTimeframe.NEXT_90.count += 1;
-    } else {
-      byTimeframe.FUTURE.unweighted += rev;
-      byTimeframe.FUTURE.weighted += weighted;
-      byTimeframe.FUTURE.count += 1;
-    }
+  // Forecast by Rating (using all pipeline deals)
+  const ratingGroups = ['HOT', 'WARM', 'COLD'].map(rating => {
+    const group = allDealsForPipeline.filter(d => d.rating === rating);
+    const unweighted = group.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+    const weighted = group.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+    const ratio = unweighted > 0 ? (weighted / unweighted) * 100 : 0;
+    return { rating, count: group.length, unweighted, weighted, ratio };
   });
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 gap-3">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        <p className="text-sm text-slate-500">Calculating insights...</p>
-      </div>
-    );
-  }
+  // Forecast by Timeframe
+  const today = new Date(); today.setHours(0,0,0,0);
+  const in30 = new Date(today); in30.setDate(today.getDate() + 30);
+  const in90 = new Date(today); in90.setDate(today.getDate() + 90);
+
+  const timeframeGroups = [
+    {
+      label: 'Overdue', icon: '🔴',
+      deals: allDealsForPipeline.filter(d => d.projectClosedDate && new Date(d.projectClosedDate) < today),
+    },
+    {
+      label: 'Next 30 Days', icon: '⏳',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return false;
+        const cd = new Date(d.projectClosedDate);
+        return cd >= today && cd <= in30;
+      }),
+    },
+    {
+      label: 'Next 90 Days', icon: '🗓️',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return false;
+        const cd = new Date(d.projectClosedDate);
+        return cd > in30 && cd <= in90;
+      }),
+    },
+    {
+      label: 'Future (>90 Days)', icon: '🔭',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return true; // no date = future
+        return new Date(d.projectClosedDate) > in90;
+      }),
+    },
+  ].map(g => {
+    const unweighted = g.deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+    const weighted = g.deals.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+    const ratio = unweighted > 0 ? (weighted / unweighted) * 100 : 0;
+    return { ...g, count: g.deals.length, unweighted, weighted, ratio };
+  });
+
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <p className="text-sm text-slate-500">Loading insights...</p>
+    </div>
+  );
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sales Insights</h1>
-        <p className="text-slate-500 text-sm mt-1">Realistic expected revenue based on open deal probabilities.</p>
+        <h1 className="text-2xl font-bold text-slate-900">Sales Insights</h1>
+        <p className="text-slate-500 text-sm mt-1">Realistic expected revenue based on deal probabilities.</p>
       </div>
 
       {/* Top Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Total Pipeline (Unweighted)</p>
-          <p className="text-3xl font-bold text-slate-900">{formatMoney(totalUnweighted)}</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Pipeline (Unweighted)</p>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{fmt(totalPipeline)}</p>
           <p className="text-xs text-slate-400 mt-2">Best-case scenario if all deals close</p>
         </div>
-        <div className="bg-gradient-to-br from-emerald-50 to-white p-6 rounded-xl border border-emerald-200 shadow-sm">
-          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-2">Weighted Forecast</p>
-          <p className="text-3xl font-bold text-emerald-900">{formatMoney(totalWeighted)}</p>
+        <div className="bg-white rounded-xl border border-emerald-200 p-6 shadow-sm bg-emerald-50/30">
+          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Weighted Forecast</p>
+          <p className="text-3xl font-bold text-emerald-900 mt-2">{fmt(weightedForecast)}</p>
           <p className="text-xs text-emerald-600 mt-2">Realistic expected revenue</p>
         </div>
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Open Deals</p>
-          <p className="text-3xl font-bold text-slate-900">{deals.length}</p>
-          <p className="text-xs text-slate-400 mt-2">Average Probability: <span className="font-semibold text-slate-700">{avgProbability}%</span></p>
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Open Deals</p>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{openDeals.length}</p>
+          <p className="text-xs text-slate-400 mt-2">Average Probability: <span className="font-semibold text-slate-700">{avgProb}%</span></p>
         </div>
       </div>
 
-      {/* Breakdown by Rating */}
+      {/* Forecast by Deal Rating */}
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
-          <span className="w-1 h-5 bg-blue-600 rounded-full"></span>
+        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span className="w-1 h-6 bg-blue-600 rounded-full"></span>
           Forecast by Deal Rating
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {Object.entries(byRating).map(([rating, data]) => {
-            const ratio = data.unweighted > 0 ? (data.weighted / data.unweighted) * 100 : 0;
-            const colorClass = rating === 'HOT' ? 'bg-rose-500' : rating === 'WARM' ? 'bg-amber-500' : 'bg-slate-400';
-            const bgClass = rating === 'HOT' ? 'bg-rose-50 border-rose-100' : rating === 'WARM' ? 'bg-amber-50 border-amber-100' : 'bg-slate-50 border-slate-100';
-            
+          {ratingGroups.map(g => {
+            const colors: Record<string, { bg: string; border: string; text: string; bar: string }> = {
+              HOT: { bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-900', bar: 'bg-rose-500' },
+              WARM: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-900', bar: 'bg-amber-500' },
+              COLD: { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-900', bar: 'bg-slate-400' },
+            };
+            const c = colors[g.rating];
             return (
-              <div key={rating} className={`p-5 rounded-xl border ${bgClass}`}>
+              <div key={g.rating} className={`${c.bg} rounded-xl border ${c.border} p-5`}>
                 <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                    {rating === 'HOT' && '🔥'} {rating === 'WARM' && '⚠️'} {rating === 'COLD' && '❄️'} {rating}
+                  <h3 className={`text-lg font-bold ${c.text} flex items-center gap-2`}>
+                    {g.rating === 'HOT' && '🔥'}{g.rating === 'WARM' && '⚠️'}{g.rating === 'COLD' && '❄️'} {g.rating}
                   </h3>
-                  <span className="text-xs font-semibold text-slate-500 bg-white px-2 py-1 rounded-md border border-slate-200">{data.count} deals</span>
+                  <span className="text-xs font-semibold bg-white px-2 py-1 rounded border border-slate-200">{g.count} deals</span>
                 </div>
-                
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Unweighted:</span>
-                    <span className="font-semibold text-slate-900">{formatMoney(data.unweighted)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Weighted:</span>
-                    <span className="font-bold text-emerald-700">{formatMoney(data.weighted)}</span>
-                  </div>
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-slate-600">Unweighted:</span><span className="font-semibold">{fmt(g.unweighted)}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-600">Weighted:</span><span className="font-bold text-emerald-700">{fmt(g.weighted)}</span></div>
                 </div>
-
                 <div className="mt-4">
                   <div className="w-full bg-white rounded-full h-2.5 border border-slate-200 overflow-hidden">
-                    <div className={`h-2.5 rounded-full ${colorClass} transition-all duration-500`} style={{ width: `${ratio}%` }}></div>
+                    <div className={`${c.bar} h-2.5 rounded-full transition-all duration-500`} style={{ width: `${g.ratio}%` }}></div>
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-1 text-right">{Math.round(ratio)}% weighted ratio</p>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-mono bg-white/60 p-1.5 rounded border border-slate-200 flex justify-between items-center">
+                    <span>{fmt(g.weighted)} ÷ {fmt(g.unweighted)}</span>
+                    <span className="font-bold text-slate-700">{Math.round(g.ratio)}% Ratio</span>
+                  </p>
                 </div>
               </div>
             );
@@ -170,51 +155,49 @@ export default function InsightsPage() {
         </div>
       </div>
 
-      {/* Breakdown by Timeframe */}
+      {/* Forecast by Expected Close Date */}
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
-          <span className="w-1 h-5 bg-emerald-600 rounded-full"></span>
+        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span className="w-1 h-6 bg-emerald-600 rounded-full"></span>
           Forecast by Expected Close Date
         </h2>
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <table className="min-w-full divide-y divide-slate-100">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Timeframe</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Deals</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Unweighted</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-emerald-700 uppercase tracking-wider">Weighted Forecast</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider w-1/3">Visual Ratio</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-slate-100">
-              {Object.entries(byTimeframe).map(([key, data]) => {
-                const ratio = data.unweighted > 0 ? (data.weighted / data.unweighted) * 100 : 0;
-                const labels: Record<string, string> = {
-                  OVERDUE: '🔴 Overdue',
-                  NEXT_30: '⏳ Next 30 Days',
-                  NEXT_90: '🗓️ Next 90 Days',
-                  FUTURE: '🔭 Future (>90 Days)'
-                };
-                return (
-                  <tr key={key} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900">{labels[key]}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{data.count}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{formatMoney(data.unweighted)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700">{formatMoney(data.weighted)}</td>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Timeframe</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Deals</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Unweighted</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted Forecast</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Visual Ratio</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-slate-100">
+                {timeframeGroups.map((g, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-6 py-4 text-sm font-medium text-slate-900 flex items-center gap-2">
+                      <span>{g.icon}</span> {g.label}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{g.count}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{fmt(g.unweighted)}</td>
+                    <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">{fmt(g.weighted)}</td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 mb-1">
                         <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div className="bg-blue-500 h-2 rounded-full transition-all duration-500" style={{ width: `${ratio}%` }}></div>
+                          <div className="bg-blue-500 h-2 rounded-full transition-all duration-500" style={{ width: `${g.ratio}%` }}></div>
                         </div>
-                        <span className="text-xs font-medium text-slate-500 w-10 text-right">{Math.round(ratio)}%</span>
+                        <span className="text-xs font-bold text-slate-700 w-10 text-right">{Math.round(g.ratio)}%</span>
                       </div>
+                      <p className="text-[9px] text-slate-400 font-mono truncate" title={`${fmt(g.weighted)} divided by ${fmt(g.unweighted)}`}>
+                        {fmt(g.weighted)} ÷ {fmt(g.unweighted)}
+                      </p>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
