@@ -4,135 +4,220 @@ import Link from 'next/link';
 
 export default function Dashboard() {
   const [deals, setDeals] = useState<any[]>([]);
-  const [stats, setStats] = useState({ totalDeals: 0, totalRevenue: 0, hotDeals: 0, customers: 0 });
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [lowHangingFruit, setLowHangingFruit] = useState<any[]>([]);
 
-  useEffect(() => {
-    fetch('/api/deals').then(res => res.json()).then((data) => {
-      const d = Array.isArray(data) ? data : [];
-      setDeals(d);
-      const revenue = d.reduce((sum: number, x: any) => sum + Number(x.estimatedRevenue || 0), 0);
-      const hot = d.filter((x: any) => x.rating === 'HOT').length;
-      setStats(prev => ({ ...prev, totalDeals: d.length, totalRevenue: revenue, hotDeals: hot }));
+  const loadData = () => {
+    Promise.all([
+      fetch('/api/deals').then(res => res.json()),
+      fetch('/api/customers').then(res => res.json())
+    ]).then(([d, c]) => {
+      setDeals(Array.isArray(d) ? d : []);
+      setCustomers(Array.isArray(c) ? c : []);
+      setLoading(false);
+    });
+  };
 
-      // 🎯 LOW HANGING FRUIT LOGIC
-      // HOT rating + Quotation Sent + Probability > 80% + Still Open (no closed date)
-      const lhf = d.filter((x: any) => 
-        x.rating === 'HOT' && 
-        x.quotationSent === true && 
-        Number(x.probability || 0) > 80 && 
-        !x.projectClosedDate
-      );
-      setLowHangingFruit(lhf);
-    }).catch(console.error);
+  useEffect(() => { loadData(); }, []);
 
-    fetch('/api/customers').then(res => res.json()).then(cust => {
-      setStats(prev => ({ ...prev, customers: Array.isArray(cust) ? cust.length : 0 }));
-    }).catch(console.error);
-  }, []);
+  const handleSeed = async () => {
+    if (!confirm('This will add sample data to your CRM. Continue?')) return;
+    setSeeding(true);
+    await fetch('/api/seed', { method: 'POST' });
+    await new Promise(r => setTimeout(r, 1000));
+    loadData();
+    setSeeding(false);
+  };
 
-  const lhfTotal = lowHangingFruit.reduce((sum, d) => sum + Number(d.estimatedRevenue || 0), 0);
+  const handleClear = async () => {
+    if (!confirm('⚠️ WARNING: This will DELETE ALL data from your CRM (customers, employees, and deals). This cannot be undone!\n\nAre you sure you want to continue?')) return;
+    if (!confirm('Really sure? All your data will be permanently deleted!')) return;
+    
+    setClearing(true);
+    await fetch('/api/clear', { method: 'POST' });
+    await new Promise(r => setTimeout(r, 1000));
+    loadData();
+    setClearing(false);
+  };
+
+  // Derived Stats
+  const openDeals = deals.filter(d => !d.projectClosedDate);
+  const totalRev = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+  const hotDeals = openDeals.filter(d => d.rating === 'HOT').length;
+  
+  // Low Hanging Fruit Logic
+  const lhf = openDeals.filter(d => d.rating === 'HOT' && d.quotationSent && Number(d.probability) > 80);
+  const lhfTotal = lhf.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const isEmpty = deals.length === 0 && stats.customers === 0;
+  const isEmpty = deals.length === 0 && customers.length === 0;
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-screen bg-slate-50">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+    </div>
+  );
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">{greeting} 👋</h1>
-          <p className="text-slate-500 mt-1">Here is what is happening with your business today.</p>
+    <div className="min-h-screen bg-slate-50 p-8">
+      <div className="max-w-7xl mx-auto space-y-8">
+        
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
+            <p className="text-slate-500 mt-1">Welcome back! Here is your business at a glance.</p>
+          </div>
+          <div className="flex gap-3">
+            <Link href="/customers" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">+ Customer</Link>
+            <Link href="/deals" className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition shadow-sm shadow-blue-200">+ Deal</Link>
+            <button onClick={() => setShowGuide(true)} className="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition shadow-sm shadow-violet-200">📘 Formulas</button>
+          </div>
         </div>
-        <div className="flex gap-3">
-          <Link href="/customers" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">+ New Customer</Link>
-          <Link href="/deals" className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition shadow-sm shadow-blue-200">+ New Deal</Link>
-          <button onClick={() => setShowGuide(true)} className="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition shadow-sm shadow-violet-200 flex items-center gap-2">📘 Formulas</button>
-        </div>
-      </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Total Deals" value={stats.totalDeals.toString()} sub={`${deals.filter(d => !d.projectClosedDate).length} open`} icon="💼" color="bg-blue-50 text-blue-600" border="border-blue-100" />
-        <StatCard title="Est. Revenue" value={fmt(stats.totalRevenue)} sub="Unweighted" icon="📊" color="bg-slate-100 text-slate-600" border="border-slate-200" />
-        <StatCard title="Hot Opportunities" value={stats.hotDeals.toString()} sub="HOT rated deals" icon="🔥" color="bg-rose-50 text-rose-600" border="border-rose-100" />
-        <StatCard title="Total Customers" value={stats.customers.toString()} sub="Active clients" icon="🏢" color="bg-violet-50 text-violet-600" border="border-violet-100" />
-      </div>
+        {isEmpty ? (
+          /* 🌟 BEAUTIFUL EMPTY STATE */
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-lg p-12 text-center relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
+            <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl animate-bounce">🚀</div>
+            <h2 className="text-2xl font-bold text-slate-900 mb-3">Your CRM is ready for liftoff!</h2>
+            <p className="text-slate-500 max-w-lg mx-auto mb-8">
+              Start building your pipeline by adding your first customer, or use the buttons below to explore the system.
+            </p>
+            
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+              <button 
+                onClick={handleSeed} 
+                disabled={seeding}
+                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-xl text-base font-bold hover:shadow-lg hover:scale-105 transition-all duration-200 disabled:opacity-50 flex items-center gap-2"
+              >
+                {seeding ? (
+                  <>
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                    Loading...
+                  </>
+                ) : (
+                  <>⚡ Load Sample Data</>
+                )}
+              </button>
+            </div>
 
-      {/* 🎯 LOW HANGING FRUIT WIDGET */}
-      {lowHangingFruit.length > 0 && (
-        <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
-          <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
-                  🎯 Ready to Close <span className="text-sm font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span>
-                </h3>
-                <p className="text-sm text-emerald-700 mt-1">
-                  Deals with <strong>HOT</strong> rating, <strong>Quotation Sent</strong>, and <strong>&gt;80% Probability</strong>.
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Total Potential</p>
-                <p className="text-3xl font-bold text-emerald-900">{fmt(lhfTotal)}</p>
-              </div>
+            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+              <StepCard num="1" title="Add Customers" desc="Build your client database with custom fields." />
+              <StepCard num="2" title="Create Deals" desc="Track opportunities with smart probability." />
+              <StepCard num="3" title="View Insights" desc="Forecast revenue and analyze your pipeline." />
             </div>
           </div>
+        ) : (
+          /* 📊 POPULATED DASHBOARD */
+          <>
+            {/* Data Management Buttons */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">🔧 Data Management</h3>
+              <div className="flex flex-wrap gap-3">
+                <button 
+                  onClick={handleSeed}
+                  disabled={seeding}
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-lg text-sm font-semibold hover:shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
+                >
+                  {seeding ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                      Adding...
+                    </>
+                  ) : (
+                    <>⚡ Add Sample Data</>
+                  )}
+                </button>
+                
+                <button 
+                  onClick={handleClear}
+                  disabled={clearing}
+                  className="px-5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-lg text-sm font-semibold hover:shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
+                >
+                  {clearing ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                      Clearing...
+                    </>
+                  ) : (
+                    <>🗑️ Clear All Data</>
+                  )}
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 mt-3">
+                💡 <strong>Add Sample Data:</strong> Instantly populate your CRM with realistic test data.<br/>
+                ⚠️ <strong>Clear All Data:</strong> Permanently delete all customers, employees, and deals.
+              </p>
+            </div>
 
-          <div className="divide-y divide-slate-100">
-            {lowHangingFruit.map((deal) => (
-              <div key={deal.id} className="p-5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-sm">
-                    {(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown Customer'}</h4>
-                    <p className="text-xs text-slate-500">
-                      {deal.description ? deal.description.substring(0, 50) + (deal.description.length > 50 ? '...' : '') : 'No description'} 
-                      {deal.openDate && ` • Opened ${new Date(deal.openDate).toLocaleDateString()}`}
-                    </p>
-                  </div>
-                </div>
+            {/* Stat Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <StatCard title="Total Deals" value={deals.length.toString()} sub={`${openDeals.length} active`} icon="💼" color="bg-blue-50 text-blue-600" />
+              <StatCard title="Est. Revenue" value={fmt(totalRev)} sub="Unweighted total" icon="💰" color="bg-emerald-50 text-emerald-600" />
+              <StatCard title="Hot Deals" value={hotDeals.toString()} sub="High priority" icon="🔥" color="bg-rose-50 text-rose-600" />
+              <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-violet-50 text-violet-600" />
+            </div>
 
-                <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-end">
-                  <div className="text-right">
-                    <p className="text-lg font-bold text-slate-900">{fmt(Number(deal.estimatedRevenue || 0))}</p>
-                    <div className="flex items-center justify-end gap-2 mt-1">
-                      <div className="w-16 bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${deal.probability}%` }}></div>
-                      </div>
-                      <span className="text-xs font-bold text-emerald-700">{deal.probability}%</span>
+            {/* 🎯 Low Hanging Fruit Widget */}
+            {lhf.length > 0 && (
+              <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+                <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
+                        🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span>
+                      </h3>
+                      <p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent & >80% Probability.</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p>
+                      <p className="text-2xl font-bold text-emerald-900">{fmt(lhfTotal)}</p>
                     </div>
                   </div>
-                  <Link 
-                    href="/deals" 
-                    className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-100 hover:border-slate-400 transition shadow-sm"
-                  >
-                    View Deal →
-                  </Link>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {lhf.map(deal => (
+                    <div key={deal.id} className="p-4 flex justify-between items-center hover:bg-slate-50 transition">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-sm">
+                          {(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-slate-900">{deal.customer?.companyName}</h4>
+                          <p className="text-xs text-slate-500">{deal.description || 'No description'}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-6">
+                        <div className="text-right">
+                          <p className="font-bold text-slate-900">{fmt(Number(deal.estimatedRevenue))}</p>
+                          <div className="flex items-center justify-end gap-2">
+                            <div className="w-12 bg-slate-200 rounded-full h-1.5"><div className="bg-emerald-500 h-1.5 rounded-full" style={{width: `${deal.probability}%`}}></div></div>
+                            <span className="text-xs font-bold text-emerald-700">{deal.probability}%</span>
+                          </div>
+                        </div>
+                        <Link href="/deals" className="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-100">View →</Link>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
+            )}
 
-          <div className="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-between items-center">
-            <span className="text-xs text-slate-500">Showing {lowHangingFruit.length} high-probability deal{lowHangingFruit.length !== 1 ? 's' : ''}</span>
-            <Link href="/deals" className="text-xs font-semibold text-blue-600 hover:text-blue-700">View all deals →</Link>
-          </div>
-        </div>
-      )}
-
-      {isEmpty && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
-          <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">🚀</div>
-          <h2 className="text-lg font-semibold text-slate-900 mb-2">Ready to grow your business?</h2>
-          <p className="text-slate-500 text-sm max-w-md mx-auto">Start by adding your first customer or logging a new deal opportunity using the buttons above.</p>
-        </div>
-      )}
+            {/* Quick Actions if no LHF */}
+            {lhf.length === 0 && (
+              <div className="bg-gradient-to-r from-blue-500 to-violet-600 rounded-2xl p-8 text-white shadow-lg">
+                <h3 className="text-xl font-bold mb-2">No "Low Hanging Fruit" right now.</h3>
+                <p className="text-blue-100 mb-6">Focus on moving your WARM deals to HOT by sending quotations!</p>
+                <Link href="/deals" className="inline-block px-6 py-2 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition">Go to Deals →</Link>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Formulas Modal */}
       {showGuide && (
@@ -150,7 +235,6 @@ export default function Dashboard() {
                   <FormulaRow method="By Days to Close" formula="Overdue=100%, ≤15d=90%, ≤30d=60%, >30d=30%, None=10%" />
                   <FormulaRow method="By Deal Size" formula="≤RM10k=80%, ≤RM50k=60%, >RM50k=40%" />
                   <FormulaRow method="Smart Blended" formula="Base(Rating) + Quotation(+10) + Timing ± Size (clamped 5-95%)" />
-                  <FormulaRow method="Manual" formula="User enters any value 0-100%" />
                 </div>
               </section>
               <section>
@@ -158,13 +242,7 @@ export default function Dashboard() {
                 <div className="space-y-3">
                   <CalcBox label="Weighted Revenue" formula="Estimated Revenue × (Probability ÷ 100)" example="RM 50,000 × 80% = RM 40,000" />
                   <CalcBox label="Weighted Forecast" formula="Sum of all Weighted Revenues (open deals)" example="RM 40,000 + RM 15,000 = RM 55,000" />
-                  <CalcBox label="Weighted Ratio" formula="(Total Weighted ÷ Total Unweighted) × 100" example="(RM 55,000 ÷ RM 80,000) × 100 = 68.75%" />
-                  <CalcBox label="Avg Probability" formula="Sum of Probabilities ÷ Number of Deals" example="(80 + 50 + 20) ÷ 3 = 50%" />
                 </div>
-              </section>
-              <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">⏱️ Duration</h3>
-                <CalcBox label="Project Duration" formula="Closed Date − Start Date (days)" example="2024-03-15 − 2024-01-01 = 74 days (or 'Ongoing' if no close date)" />
               </section>
             </div>
             <div className="sticky bottom-0 bg-white border-t border-slate-200 p-5 flex justify-end">
@@ -177,9 +255,10 @@ export default function Dashboard() {
   );
 }
 
-function StatCard({ title, value, sub, icon, color, border }: { title: string, value: string, sub: string, icon: string, color: string, border: string }) {
+// Helper Components
+function StatCard({ title, value, sub, icon, color }: any) {
   return (
-    <div className={`bg-white rounded-xl border ${border} p-6 shadow-sm hover:shadow-md transition-all duration-200 group`}>
+    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all duration-200 group">
       <div className="flex items-center justify-between mb-4">
         <span className={`w-10 h-10 rounded-lg ${color} flex items-center justify-center text-xl group-hover:scale-110 transition-transform`}>{icon}</span>
       </div>
@@ -190,7 +269,19 @@ function StatCard({ title, value, sub, icon, color, border }: { title: string, v
   );
 }
 
-function FormulaRow({ method, formula }: { method: string; formula: string }) {
+function StepCard({ num, title, desc }: any) {
+  return (
+    <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 flex gap-4 items-start">
+      <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{num}</div>
+      <div>
+        <h4 className="font-semibold text-slate-900 text-sm">{title}</h4>
+        <p className="text-xs text-slate-500 mt-1">{desc}</p>
+      </div>
+    </div>
+  );
+}
+
+function FormulaRow({ method, formula }: any) {
   return (
     <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
       <div className="font-semibold text-slate-900 text-sm min-w-[110px]">{method}</div>
@@ -199,7 +290,7 @@ function FormulaRow({ method, formula }: { method: string; formula: string }) {
   );
 }
 
-function CalcBox({ label, formula, example }: { label: string; formula: string; example: string }) {
+function CalcBox({ label, formula, example }: any) {
   return (
     <div className="bg-white border border-slate-200 rounded-lg p-4">
       <div className="font-semibold text-slate-900 text-sm mb-2">{label}</div>
