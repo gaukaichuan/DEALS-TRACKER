@@ -99,7 +99,7 @@ export default function EmployeesPage() {
           <p className="text-slate-500 text-sm mt-1">Manage your team members.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/templates/employees_template.xls" download="employees_template.xls" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition flex items-center gap-2">📄 Template</a>
+          <a href="/api/templates/employees" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition flex items-center gap-2">📄 Template</a>
           <a href="/api/employees/export" download="employees.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer">
             📤 Import
