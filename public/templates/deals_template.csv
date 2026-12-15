@@ -1,2 +1,2 @@
-   Customer,PO Number,Open Date,Project Start,Project Closed,Probability,Estimated Revenue,Quotation Sent,Rating,Description
-   "Acme Corp","PO-2024-001","2024-01-01","2024-02-01","2024-06-01","80","50000","Yes","HOT","Initial discovery call"
+Customer,PO Number,Open Date,Project Start,Project Closed,Probability,Estimated Revenue,Quotation Sent,Rating,Description
+[SAMPLE - REPLACE] Acme Corp,[SAMPLE - REPLACE] PO-2024-001,[SAMPLE - REPLACE] 2024-01-01,[SAMPLE - REPLACE] 2024-02-01,[SAMPLE - REPLACE] 2024-06-01,[SAMPLE - REPLACE] 80,[SAMPLE - REPLACE] 50000,[SAMPLE - REPLACE] Yes,[SAMPLE - REPLACE] HOT,[SAMPLE - REPLACE] Initial discovery call completed
