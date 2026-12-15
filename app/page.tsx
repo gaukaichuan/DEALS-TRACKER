@@ -35,7 +35,8 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard title="Total Deals" value={stats.totalDeals.toString()} icon="💼" color="bg-blue-50 text-blue-600" border="border-blue-100" />
-        <StatCard title="Est. Revenue" value={`$${stats.totalRevenue.toLocaleString()}`} icon="💰" color="bg-emerald-50 text-emerald-600" border="border-emerald-100" />
+        {/* 👇 CURRENCY CHANGED TO RM */}
+        <StatCard title="Est. Revenue" value={`RM ${stats.totalRevenue.toLocaleString()}`} icon="💰" color="bg-emerald-50 text-emerald-600" border="border-emerald-100" />
         <StatCard title="Hot Opportunities" value={stats.hotDeals.toString()} icon="🔥" color="bg-rose-50 text-rose-600" border="border-rose-100" />
         <StatCard title="Total Customers" value={stats.customers.toString()} icon="🏢" color="bg-violet-50 text-violet-600" border="border-violet-100" />
       </div>
