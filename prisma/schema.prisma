@@ -7,29 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Stage {
-  PROSPECTING
-  QUALIFIED
-  PROPOSAL
-  NEGOTIATION
-  CLOSED_WON
-}
-
-model Settings {
-  id     String @id @default("global")
-  method String @default("STAGE")
-  hot    Int    @default(80)
-  warm   Int    @default(50)
-  cold   Int    @default(20)
-}
-
-model CustomField {
-  id     String @id @default(cuid())
-  target String
-  name   String
-  type   String
-}
-
 model Employee {
   id          String   @id @default(cuid())
   name        String
@@ -66,7 +43,6 @@ model Deal {
   estimatedRevenue  Float
   quotationSent     Boolean  @default(false)
   contacted         Boolean  @default(false)
-  stage             Stage    @default(PROSPECTING)
   description       String   @default("")
   poNumber          String?  @db.VarChar(100)
   attachmentName    String?  @db.VarChar(255)
