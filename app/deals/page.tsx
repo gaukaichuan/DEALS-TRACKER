@@ -6,7 +6,7 @@ export default function DealsPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [calcMethod, setCalcMethod] = useState('RATING');
+  const [calcMethod, setCalcMethod] = useState('BLENDED');
 
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '',
@@ -24,95 +24,95 @@ export default function DealsPage() {
     }).catch(console.error);
   }, []);
 
-  // 🧠 SMART PROBABILITY CALCULATOR
+  const computeProbability = (method: string, f: typeof formData) => {
+    if (method === 'MANUAL') return parseInt(f.probability) || 0;
+    if (method === 'RATING') {
+      const m: Record<string, number> = { HOT: 80, WARM: 50, COLD: 20 };
+      return m[f.rating] ?? 20;
+    }
+    if (method === 'TIME') {
+      if (!f.projectClosedDate) return 10;
+      const days = Math.ceil((new Date(f.projectClosedDate).getTime() - Date.now()) / 86400000);
+      if (days < 0) return 100;
+      if (days <= 15) return 90;
+      if (days <= 30) return 60;
+      return 30;
+    }
+    if (method === 'SIZE') {
+      const r = parseFloat(f.estimatedRevenue) || 0;
+      if (r > 50000) return 40;
+      if (r > 10000) return 60;
+      return 80;
+    }
+    // BLENDED
+    let base = f.rating === 'HOT' ? 80 : f.rating === 'WARM' ? 50 : 20;
+    if (f.quotationSent) base += 10;
+    if (f.projectClosedDate) {
+      const days = Math.ceil((new Date(f.projectClosedDate).getTime() - Date.now()) / 86400000);
+      if (days < 0) base += 15;
+      else if (days <= 30) base += 10;
+      else if (days > 90) base -= 10;
+    } else base -= 10;
+    const rev = parseFloat(f.estimatedRevenue) || 0;
+    if (rev > 100000) base -= 20;
+    else if (rev > 50000) base -= 10;
+    return Math.max(5, Math.min(95, base));
+  };
+
+  const getBlendedBreakdown = (f: typeof formData) => {
+    const parts: { label: string; delta: number; note: string }[] = [];
+    const base = f.rating === 'HOT' ? 80 : f.rating === 'WARM' ? 50 : 20;
+    parts.push({ label: 'Rating', delta: base, note: f.rating });
+    if (f.quotationSent) parts.push({ label: 'Quotation Sent', delta: +10, note: 'buying signal' });
+    if (f.projectClosedDate) {
+      const days = Math.ceil((new Date(f.projectClosedDate).getTime() - Date.now()) / 86400000);
+      if (days < 0) parts.push({ label: 'Overdue', delta: +15, note: `${days}d` });
+      else if (days <= 30) parts.push({ label: 'Closing soon', delta: +10, note: `${days}d` });
+      else if (days > 90) parts.push({ label: 'Far out', delta: -10, note: `${days}d` });
+    } else parts.push({ label: 'No close date', delta: -10, note: 'unknown timing' });
+    const rev = parseFloat(f.estimatedRevenue) || 0;
+    if (rev > 100000) parts.push({ label: 'Large deal', delta: -20, note: `RM ${rev.toLocaleString()}` });
+    else if (rev > 50000) parts.push({ label: 'Mid deal', delta: -10, note: `RM ${rev.toLocaleString()}` });
+    return parts;
+  };
+
   useEffect(() => {
     if (calcMethod === 'MANUAL') return;
-    let prob = 10;
-
-    if (calcMethod === 'RATING') {
-      if (formData.rating === 'HOT') prob = 80;
-      else if (formData.rating === 'WARM') prob = 50;
-      else prob = 20;
-    }
-    else if (calcMethod === 'TIME') {
-      if (formData.projectClosedDate) {
-        const today = new Date();
-        const closeDate = new Date(formData.projectClosedDate);
-        const daysLeft = Math.ceil((closeDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysLeft < 0) prob = 100;
-        else if (daysLeft <= 15) prob = 90;
-        else if (daysLeft <= 30) prob = 60;
-        else prob = 30;
-      } else prob = 10;
-    }
-    else if (calcMethod === 'SIZE') {
-      const revenue = parseFloat(formData.estimatedRevenue) || 0;
-      if (revenue > 50000) prob = 40;
-      else if (revenue > 10000) prob = 60;
-      else prob = 80;
-    }
-
+    const prob = computeProbability(calcMethod, formData);
     if (formData.probability !== prob.toString()) {
       setFormData(prev => ({ ...prev, probability: prob.toString() }));
     }
-  }, [calcMethod, formData.rating, formData.projectClosedDate, formData.estimatedRevenue]);
+  }, [calcMethod, formData.rating, formData.projectClosedDate, formData.estimatedRevenue, formData.quotationSent]);
 
-  // 📐 LIVE FORMULA DISPLAY
   const getFormulaDisplay = () => {
-    if (calcMethod === 'MANUAL') {
-      return {
-        rule: 'No formula applied — you control the value directly.',
-        live: `P = ${formData.probability}%  (manual input)`,
-        warning: null
-      };
-    }
+    if (calcMethod === 'MANUAL') return { rule: 'No formula applied — you control the value directly.', live: `P = ${formData.probability}% (manual input)`, warning: null };
     if (calcMethod === 'RATING') {
       const map: Record<string, number> = { HOT: 80, WARM: 50, COLD: 20 };
       const val = map[formData.rating] ?? 20;
-      return {
-        rule: 'HOT → 80%   |   WARM → 50%   |   COLD → 20%',
-        live: `Rating = ${formData.rating}   →   P = ${val}%`,
-        warning: null
-      };
+      return { rule: 'HOT → 80% | WARM → 50% | COLD → 20%', live: `Rating = ${formData.rating} → P = ${val}%`, warning: null };
     }
     if (calcMethod === 'TIME') {
-      if (!formData.projectClosedDate) {
-        return {
-          rule: 'Overdue → 100%   |   ≤15 days → 90%   |   ≤30 days → 60%   |   >30 days → 30%',
-          live: null,
-          warning: 'Set a "Project Closed Date" to calculate probability'
-        };
-      }
-      const today = new Date();
-      const close = new Date(formData.projectClosedDate);
-      const days = Math.ceil((close.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (!formData.projectClosedDate) return { rule: 'Overdue → 100% | ≤15 days → 90% | ≤30 days → 60% | >30 days → 30%', live: null, warning: 'Set a "Project Closed Date" to calculate probability' };
+      const days = Math.ceil((new Date(formData.projectClosedDate).getTime() - Date.now()) / 86400000);
       let val = 30, tier = '>30 days → 30%';
       if (days < 0) { val = 100; tier = 'Overdue → 100%'; }
       else if (days <= 15) { val = 90; tier = '≤15 days → 90%'; }
       else if (days <= 30) { val = 60; tier = '≤30 days → 60%'; }
-      return {
-        rule: 'Overdue → 100%   |   ≤15 days → 90%   |   ≤30 days → 60%   |   >30 days → 30%',
-        live: `Days to close = ${days}   →   ${tier}   →   P = ${val}%`,
-        warning: null
-      };
+      return { rule: 'Overdue → 100% | ≤15 days → 90% | ≤30 days → 60% | >30 days → 30%', live: `Days to close = ${days} → ${tier} → P = ${val}%`, warning: null };
     }
     if (calcMethod === 'SIZE') {
       const rev = parseFloat(formData.estimatedRevenue) || 0;
-      if (rev <= 0) {
-        return {
-          rule: '≤ $10,000 → 80%   |   > $10,000 → 60%   |   > $50,000 → 40%',
-          live: null,
-          warning: 'Enter an "Estimated Revenue" to calculate probability'
-        };
-      }
-      let val = 80, tier = '≤ $10,000 → 80%';
-      if (rev > 50000) { val = 40; tier = '> $50,000 → 40%'; }
-      else if (rev > 10000) { val = 60; tier = '> $10,000 → 60%'; }
-      return {
-        rule: '≤ $10,000 → 80%   |   > $10,000 → 60%   |   > $50,000 → 40%',
-        live: `Revenue = $${rev.toLocaleString()}   →   ${tier}   →   P = ${val}%`,
-        warning: null
-      };
+      if (rev <= 0) return { rule: '≤ RM 10,000 → 80% | > RM 10,000 → 60% | > RM 50,000 → 40%', live: null, warning: 'Enter an "Estimated Revenue" to calculate probability' };
+      let val = 80, tier = '≤ RM 10,000 → 80%';
+      if (rev > 50000) { val = 40; tier = '> RM 50,000 → 40%'; }
+      else if (rev > 10000) { val = 60; tier = '> RM 10,000 → 60%'; }
+      return { rule: '≤ RM 10,000 → 80% | > RM 10,000 → 60% | > RM 50,000 → 40%', live: `Revenue = RM ${rev.toLocaleString()} → ${tier} → P = ${val}%`, warning: null };
+    }
+    if (calcMethod === 'BLENDED') {
+      const parts = getBlendedBreakdown(formData);
+      const total = computeProbability('BLENDED', formData);
+      const live = parts.map(p => `${p.delta >= 0 ? '+' : ''}${p.delta} (${p.label})`).join('  ') + `  →  P = ${total}%`;
+      return { rule: 'Base(Rating) + Quotation + Timing − Size penalty (clamped 5–95%)', live, warning: null };
     }
     return { rule: '', live: null, warning: null };
   };
@@ -127,65 +127,45 @@ export default function DealsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      ...formData,
-      probability: parseInt(formData.probability) || 0,
-      estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0,
-    };
-    const res = await fetch('/api/deals', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const payload = { ...formData, probability: parseInt(formData.probability) || 0, estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
+    const res = await fetch('/api/deals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (res.ok) {
       setDeals([await res.json(), ...deals]);
       setShowForm(false);
       setFormData({ customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, rating: 'WARM', description: '' });
-      setCalcMethod('RATING');
-    } else {
-      alert('Failed to save deal.');
-    }
+      setCalcMethod('BLENDED');
+    } else { alert('Failed to save deal.'); }
   };
 
   const getRatingBadge = (rating: string) => {
-    switch (rating) {
-      case 'HOT': return 'bg-rose-50 text-rose-700 border-rose-200';
-      case 'WARM': return 'bg-amber-50 text-amber-700 border-amber-200';
-      default: return 'bg-slate-50 text-slate-700 border-slate-200';
-    }
+    switch (rating) { case 'HOT': return 'bg-rose-50 text-rose-700 border-rose-200'; case 'WARM': return 'bg-amber-50 text-amber-700 border-amber-200'; default: return 'bg-slate-50 text-slate-700 border-slate-200'; }
   };
 
+  // 👇 CURRENCY CHANGED TO RM
   const totalPipeline = deals.reduce((sum, d) => sum + Number(d.estimatedRevenue || 0), 0);
   const weightedRevenue = deals.reduce((sum, d) => sum + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
   const activeDeals = deals.filter(d => !d.projectClosedDate).length;
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 gap-3">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        <p className="text-sm text-slate-500">Loading your pipeline...</p>
-      </div>
-    );
-  }
+  if (isLoading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <p className="text-sm text-slate-500">Loading your pipeline...</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Deals & Opportunities</h1>
           <p className="text-slate-500 text-sm mt-1">Track your pipeline, manage probabilities, and close more deals.</p>
         </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm shadow-blue-200 flex items-center gap-2 active:scale-95"
-        >
+        <button onClick={() => setShowForm(!showForm)} className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm shadow-blue-200 flex items-center gap-2 active:scale-95">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
           {showForm ? 'Cancel' : 'New Deal'}
         </button>
       </div>
 
-      {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
           <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
@@ -193,7 +173,7 @@ export default function DealsPage() {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Pipeline</p>
-            <p className="text-xl font-bold text-slate-900">${totalPipeline.toLocaleString()}</p>
+            <p className="text-xl font-bold text-slate-900">RM {totalPipeline.toLocaleString()}</p>
           </div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm flex items-center gap-4 bg-emerald-50/30">
@@ -202,7 +182,7 @@ export default function DealsPage() {
           </div>
           <div>
             <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Weighted Revenue</p>
-            <p className="text-xl font-bold text-emerald-900">${Math.round(weightedRevenue).toLocaleString()}</p>
+            <p className="text-xl font-bold text-emerald-900">RM {Math.round(weightedRevenue).toLocaleString()}</p>
           </div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
@@ -220,14 +200,11 @@ export default function DealsPage() {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Avg Probability</p>
-            <p className="text-xl font-bold text-slate-900">
-              {deals.length > 0 ? Math.round(deals.reduce((sum, d) => sum + Number(d.probability || 0), 0) / deals.length) : 0}%
-            </p>
+            <p className="text-xl font-bold text-slate-900">{deals.length > 0 ? Math.round(deals.reduce((sum, d) => sum + Number(d.probability || 0), 0) / deals.length) : 0}%</p>
           </div>
         </div>
       </div>
 
-      {/* Add Deal Form */}
       {showForm && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <div className="flex items-center justify-between mb-6">
@@ -237,8 +214,6 @@ export default function DealsPage() {
             </h2>
           </div>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-            {/* SMART CALCULATOR SETTING + FORMULA DISPLAY */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
@@ -246,35 +221,21 @@ export default function DealsPage() {
               </label>
               <div className="flex flex-wrap gap-2 mt-2">
                 {[
+                  { id: 'BLENDED', label: '⚡ Smart (Blended)' },
                   { id: 'RATING', label: 'By Rating (HOT/WARM/COLD)' },
                   { id: 'TIME', label: 'By Days to Close' },
-                  { id: 'SIZE', label: 'By Deal Size ($)' },
+                  { id: 'SIZE', label: 'By Deal Size (RM)' },
                   { id: 'MANUAL', label: 'Manual Entry' }
                 ].map(method => (
-                  <button
-                    key={method.id}
-                    type="button"
-                    onClick={() => setCalcMethod(method.id)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                      calcMethod === method.id
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
-                    }`}
-                  >
-                    {method.label}
-                  </button>
+                  <button key={method.id} type="button" onClick={() => setCalcMethod(method.id)} className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${calcMethod === method.id ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'}`}>{method.label}</button>
                 ))}
               </div>
-
-              {/* 📐 LIVE FORMULA DISPLAY */}
               <div className="mt-4 bg-white border border-blue-200 rounded-lg p-3.5">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider bg-blue-50 px-2 py-0.5 rounded">ƒ(x) Formula</span>
                   <span className="text-[10px] text-slate-400">updates live as you type</span>
                 </div>
-                <p className="font-mono text-xs text-slate-600 bg-slate-50 rounded px-2.5 py-1.5 border border-slate-100">
-                  {formula.rule}
-                </p>
+                <p className="font-mono text-xs text-slate-600 bg-slate-50 rounded px-2.5 py-1.5 border border-slate-100">{formula.rule}</p>
                 {formula.live ? (
                   <div className="mt-2 flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] font-bold text-slate-400 uppercase">Applied:</span>
@@ -320,18 +281,10 @@ export default function DealsPage() {
               <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Probability (%) {calcMethod !== 'MANUAL' && <span className="text-blue-600 normal-case">🔒 auto</span>}
               </label>
-              <input
-                type="number"
-                min="0" max="100"
-                required
-                readOnly={calcMethod !== 'MANUAL'}
-                className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition ${calcMethod !== 'MANUAL' ? 'bg-slate-100 text-slate-700 cursor-not-allowed font-bold' : 'bg-white'}`}
-                value={formData.probability}
-                onChange={e => setFormData({ ...formData, probability: e.target.value })}
-              />
+              <input type="number" min="0" max="100" required readOnly={calcMethod !== 'MANUAL'} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition ${calcMethod !== 'MANUAL' ? 'bg-slate-100 text-slate-700 cursor-not-allowed font-bold' : 'bg-white'}`} value={formData.probability} onChange={e => setFormData({ ...formData, probability: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Est. Revenue ($)</label>
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Est. Revenue (RM)</label>
               <input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition" value={formData.estimatedRevenue} onChange={e => setFormData({ ...formData, estimatedRevenue: e.target.value })} />
             </div>
             <div className="space-y-1.5 flex items-end pb-1">
@@ -355,7 +308,6 @@ export default function DealsPage() {
         </div>
       )}
 
-      {/* Deals Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-100">
@@ -399,20 +351,13 @@ export default function DealsPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className={`h-1.5 rounded-full transition-all duration-500 ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`}
-                              style={{ width: `${deal.probability}%` }}
-                            ></div>
+                            <div className={`h-1.5 rounded-full transition-all duration-500 ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div>
                           </div>
                           <span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900">
-                        ${Number(deal.estimatedRevenue).toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700 bg-emerald-50/30">
-                        ${Math.round(weightedRev).toLocaleString()}
-                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {deal.quotationSent ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
@@ -428,10 +373,7 @@ export default function DealsPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${getRatingBadge(deal.rating)}`}>
-                          {deal.rating === 'HOT' && '🔥 '}
-                          {deal.rating === 'WARM' && '⚠️ '}
-                          {deal.rating === 'COLD' && '❄️ '}
-                          {deal.rating}
+                          {deal.rating === 'HOT' && '🔥 '}{deal.rating === 'WARM' && '⚠️ '}{deal.rating === 'COLD' && '❄️ '}{deal.rating}
                         </span>
                       </td>
                     </tr>
