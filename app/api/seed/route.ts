@@ -15,15 +15,16 @@ export async function POST() {
     ]});
 
     const demoFile = 'data:text/plain;base64,UkVQTEFDRSBUSElTIFdJVEggWU9VUiBSRUFMIEZJTEUu';
+    const today = new Date();
 
     await prisma.deal.createMany({ data: [
-      { customerId: c1.id, openDate: new Date(), projectClosedDate: null, probability: 90, estimatedRevenue: 50000, quotationSent: true, rating: 'HOT', description: 'Enterprise license upgrade', poNumber: 'PO-2024-001' },
-      { customerId: c2.id, openDate: new Date(), projectClosedDate: null, probability: 85, estimatedRevenue: 35000, quotationSent: true, rating: 'HOT', description: 'Annual maintenance contract', poNumber: 'PO-2024-002' },
-      { customerId: c3.id, openDate: new Date(), projectClosedDate: null, probability: 40, estimatedRevenue: 120000, quotationSent: false, rating: 'WARM', description: 'Cloud migration project' },
-      { customerId: c4.id, openDate: new Date(), projectClosedDate: null, probability: 20, estimatedRevenue: 15000, quotationSent: false, rating: 'COLD', description: 'Initial consulting retainer' },
-      { customerId: c1.id, openDate: new Date(), projectClosedDate: null, probability: 70, estimatedRevenue: 25000, quotationSent: true, rating: 'WARM', description: 'Add-on modules' },
-      { customerId: c2.id, openDate: new Date('2024-01-01'), projectClosedDate: new Date('2024-03-15'), probability: 100, estimatedRevenue: 80000, quotationSent: true, rating: 'HOT', description: 'Signed annual contract', poNumber: 'PO-2024-003', attachmentName: 'signed-contract.txt', attachmentData: demoFile },
-      { customerId: c3.id, openDate: new Date('2024-02-01'), projectClosedDate: new Date('2024-06-20'), probability: 100, estimatedRevenue: 150000, quotationSent: true, rating: 'HOT', description: 'Completed migration project', poNumber: 'PO-2024-004', attachmentName: 'final-report.txt', attachmentData: demoFile },
+      { customerId: c1.id, openDate: today, projectStartDate: today, projectClosedDate: null, probability: 90, estimatedRevenue: 50000, quotationSent: true, contacted: true, rating: 'HOT', description: 'Enterprise license upgrade', poNumber: 'PO-2024-001' },
+      { customerId: c2.id, openDate: today, projectStartDate: today, projectClosedDate: null, probability: 85, estimatedRevenue: 35000, quotationSent: true, contacted: true, rating: 'HOT', description: 'Annual maintenance contract', poNumber: 'PO-2024-002' },
+      { customerId: c3.id, openDate: today, projectStartDate: today, projectClosedDate: null, probability: 40, estimatedRevenue: 120000, quotationSent: false, contacted: true, rating: 'WARM', description: 'Cloud migration project' },
+      { customerId: c4.id, openDate: today, projectStartDate: today, projectClosedDate: null, probability: 10, estimatedRevenue: 15000, quotationSent: false, contacted: false, rating: 'COLD', description: 'Initial consulting retainer' },
+      { customerId: c1.id, openDate: today, projectStartDate: today, projectClosedDate: null, probability: 70, estimatedRevenue: 25000, quotationSent: true, contacted: true, rating: 'WARM', description: 'Add-on modules' },
+      { customerId: c2.id, openDate: new Date('2024-01-01'), projectStartDate: new Date('2024-01-01'), projectClosedDate: new Date('2024-03-15'), probability: 95, estimatedRevenue: 80000, quotationSent: true, contacted: true, rating: 'HOT', description: 'Signed annual contract', poNumber: 'PO-2024-003', attachmentName: 'signed-contract.txt', attachmentData: demoFile },
+      { customerId: c3.id, openDate: new Date('2024-02-01'), projectStartDate: new Date('2024-02-01'), projectClosedDate: new Date('2024-06-20'), probability: 95, estimatedRevenue: 150000, quotationSent: true, contacted: true, rating: 'HOT', description: 'Completed migration project', poNumber: 'PO-2024-004', attachmentName: 'final-report.txt', attachmentData: demoFile },
     ]});
 
     return NextResponse.json({ success: true, message: 'Sample data loaded!' });
