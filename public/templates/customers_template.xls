@@ -1,2 +1,23 @@
-Company Name,PIC,Business Phone,Email,Address
-[SAMPLE - REPLACE] Acme Corp,[SAMPLE - REPLACE] John Doe,[SAMPLE - REPLACE] +60123456789,[SAMPLE - REPLACE] john@acme.com,[SAMPLE - REPLACE] 123 Business Road KL
+<html>
+<head>
+<meta charset="UTF-8">
+</head>
+<body>
+<table border="1">
+<tr>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Company Name</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">PIC</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Business Phone</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Email</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Address</th>
+</tr>
+<tr>
+<td style="color:red; font-style:italic;">Acme Corp</td>
+<td style="color:red; font-style:italic;">John Doe</td>
+<td style="color:red; font-style:italic;">+60123456789</td>
+<td style="color:red; font-style:italic;">john@acme.com</td>
+<td style="color:red; font-style:italic;">123 Business Rd, KL</td>
+</tr>
+</table>
+</body>
+</html>
