@@ -13,11 +13,19 @@ enum Rating {
   COLD
 }
 
+model Settings {
+  id     String @id @default("global")
+  method String @default("BLENDED")
+  hot    Int    @default(80)
+  warm   Int    @default(50)
+  cold   Int    @default(20)
+}
+
 model CustomField {
   id     String @id @default(cuid())
-  target String // "CUSTOMER" or "EMPLOYEE"
+  target String
   name   String
-  type   String // "TEXT", "NUMBER", "DATE"
+  type   String
 }
 
 model Employee {
@@ -55,6 +63,7 @@ model Deal {
   probability       Int
   estimatedRevenue  Float
   quotationSent     Boolean  @default(false)
+  contacted         Boolean  @default(false)
   rating            Rating   @default(COLD)
   description       String   @default("")
   poNumber          String?  @db.VarChar(100)
