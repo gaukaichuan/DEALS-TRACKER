@@ -28,6 +28,7 @@ export default function RootLayout({
             <NavItem href="/employees" icon="👥" label="Employees" />
             <NavItem href="/customers" icon="🏢" label="Customers" />
             <NavItem href="/deals" icon="💼" label="Deals" />
+            <NavItem href="/insights" icon="📈" label="Insights" />
           </nav>
           <div className="p-4 border-t border-slate-800 text-xs text-slate-600">
             © 2026 Deals Tracker
