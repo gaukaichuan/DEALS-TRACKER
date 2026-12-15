@@ -16,7 +16,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
         quotationSent: body.quotationSent,
         contacted: body.contacted,
-        stage: body.stage,
         description: body.description || '',
         poNumber: body.poNumber || null,
         attachmentName: body.attachmentName || null,
