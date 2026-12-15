@@ -4,17 +4,16 @@ import { useState, useEffect } from 'react';
 // ---- Element-Based Probability Formula ----
 function calcElementProb(data: any): number {
   let p = 0;
-  // 1. Base Rating
   if (data.rating === 'HOT') p += 50;
   else if (data.rating === 'WARM') p += 30;
   else p += 10; // COLD
 
-  // 2. Checklist Elements
-  if (data.quotationSent) p += 20;
-  if (data.poNumber && String(data.poNumber).trim() !== '') p += 20;
+  if (data.contacted) p += 10;
+  if (data.quotationSent) p += 10;
+  if (data.poNumber && String(data.poNumber).trim() !== '') p += 15;
   if (data.attachmentName && String(data.attachmentName).trim() !== '') p += 10;
 
-  return Math.min(95, p); // Cap at 95%
+  return Math.min(95, p);
 }
 
 export default function DealsPage() {
@@ -28,7 +27,7 @@ export default function DealsPage() {
 
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectClosedDate: '',
-    probability: '10', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '',
+    probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, rating: 'COLD', description: '',
     poNumber: '', attachmentName: '', attachmentData: ''
   });
 
@@ -42,11 +41,10 @@ export default function DealsPage() {
       .catch(console.error);
   }, []);
 
-  // Auto-recompute probability whenever checklist elements change
   useEffect(() => {
     const p = calcElementProb(formData);
     if (formData.probability !== String(p)) setFormData(prev => ({ ...prev, probability: String(p) }));
-  }, [formData.rating, formData.quotationSent, formData.poNumber, formData.attachmentName]);
+  }, [formData.rating, formData.quotationSent, formData.contacted, formData.poNumber, formData.attachmentName]);
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
 
@@ -63,28 +61,17 @@ export default function DealsPage() {
   const openEdit = (deal: any) => {
     setEditingId(deal.id);
     setFormData({
-      customerId: deal.customerId,
-      openDate: toDateInput(deal.openDate),
-      projectClosedDate: toDateInput(deal.projectClosedDate),
-      probability: String(deal.probability),
-      estimatedRevenue: String(deal.estimatedRevenue),
-      quotationSent: deal.quotationSent,
-      rating: deal.rating,
-      description: deal.description || '',
-      poNumber: deal.poNumber || '',
-      attachmentName: deal.attachmentName || '',
-      attachmentData: deal.attachmentData || '',
+      customerId: deal.customerId, openDate: toDateInput(deal.openDate), projectClosedDate: toDateInput(deal.projectClosedDate),
+      probability: String(deal.probability), estimatedRevenue: String(deal.estimatedRevenue),
+      quotationSent: deal.quotationSent, contacted: deal.contacted || false, rating: deal.rating,
+      description: deal.description || '', poNumber: deal.poNumber || '', attachmentName: deal.attachmentName || '', attachmentData: deal.attachmentData || '',
     });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      ...formData,
-      probability: calcElementProb(formData),
-      estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0,
-    };
+    const payload = { ...formData, probability: calcElementProb(formData), estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
     if (editingId) {
       const res = await fetch(`/api/deals/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) { const u = await res.json(); setDeals(deals.map(d => d.id === u.id ? u : d)); } else { alert('Failed to update deal.'); return; }
@@ -93,7 +80,7 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '10', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, rating: 'COLD', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
@@ -125,7 +112,6 @@ export default function DealsPage() {
     }});
   };
 
-  // Duration = Deal Closed Date − Opened Date (days)
   const calculateDuration = (opened: string, closed: string | null) => {
     if (!closed) return 'Ongoing';
     return `${Math.abs(Math.ceil((new Date(closed).getTime() - new Date(opened).getTime()) / 86400000))} days`;
@@ -171,15 +157,18 @@ export default function DealsPage() {
             {/* Live Checklist Formula Box */}
             <div className="md:col-span-2 p-4 bg-blue-50 rounded-lg border border-blue-200">
               <label className="text-xs font-bold text-blue-700 uppercase tracking-wider">🎯 Probability Checklist (Auto-calculated)</label>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-3 text-xs font-mono text-slate-700">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-3 text-xs font-mono text-slate-700">
                 <div className={`p-2 rounded border ${formData.rating === 'HOT' ? 'bg-rose-100 border-rose-300 text-rose-800' : formData.rating === 'WARM' ? 'bg-amber-100 border-amber-300 text-amber-800' : 'bg-slate-100 border-slate-300'}`}>
                   Rating: {formData.rating} <br/> (+{formData.rating === 'HOT' ? 50 : formData.rating === 'WARM' ? 30 : 10}%)
                 </div>
+                <div className={`p-2 rounded border ${formData.contacted ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
+                  Contacted <br/> ({formData.contacted ? '+10%' : '+0%'})
+                </div>
                 <div className={`p-2 rounded border ${formData.quotationSent ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
-                  Quote Sent <br/> ({formData.quotationSent ? '+20%' : '+0%'})
+                  Quote Sent <br/> ({formData.quotationSent ? '+10%' : '+0%'})
                 </div>
                 <div className={`p-2 rounded border ${formData.poNumber ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
-                  Has PO Number <br/> ({formData.poNumber ? '+20%' : '+0%'})
+                  Has PO Number <br/> ({formData.poNumber ? '+15%' : '+0%'})
                 </div>
                 <div className={`p-2 rounded border ${formData.attachmentName ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
                   Has Attachment <br/> ({formData.attachmentName ? '+10%' : '+0%'})
@@ -195,7 +184,7 @@ export default function DealsPage() {
                 <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">PO Number</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.poNumber} onChange={e => setFormData({...formData, poNumber: e.target.value})} placeholder="e.g. PO-2024-001" /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">PO Number (+15%)</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.poNumber} onChange={e => setFormData({...formData, poNumber: e.target.value})} placeholder="e.g. PO-2024-001" /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Opened Date</label><input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Rating</label>
@@ -207,7 +196,8 @@ export default function DealsPage() {
               <input type="number" readOnly className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-slate-100 font-bold" value={formData.probability} />
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
-            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm">Quotation Sent (+20%)</span></label></div>
+            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full"><input type="checkbox" className="w-5 h-5" checked={formData.contacted} onChange={e => setFormData({...formData, contacted: e.target.checked})} /><span className="text-sm">Contacted (+10%)</span></label></div>
+            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm">Quotation Sent (+10%)</span></label></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment (+10%)</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
             <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
             <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
@@ -274,6 +264,7 @@ export default function DealsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <DetailRow label="PO Number" value={selectedDeal.poNumber || 'Not set'} />
                 <DetailRow label="Quotation" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
+                <DetailRow label="Contacted" value={selectedDeal.contacted ? '✅ Yes' : '❌ No'} />
                 <DetailRow label="Opened Date" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
                 <DetailRow label="Duration (Closed − Opened)" value={calculateDuration(selectedDeal.openDate, selectedDeal.projectClosedDate)} />
