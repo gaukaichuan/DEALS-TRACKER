@@ -9,6 +9,7 @@ export default function Dashboard() {
   const [seeding, setSeeding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [error, setError] = useState('');
 
   const loadData = () => {
@@ -32,49 +33,33 @@ export default function Dashboard() {
     if (!confirm('This will add sample data to your CRM. Continue?')) return;
     setSeeding(true);
     setError('');
-    
     try {
       const res = await fetch('/api/seed', { method: 'POST' });
       const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to seed');
-      }
-      
-      console.log('✅ Seed response:', data);
+      if (!res.ok) throw new Error(data.error || 'Failed to seed');
       await new Promise(r => setTimeout(r, 1500));
       loadData();
     } catch (err: any) {
-      console.error('❌ Seed error:', err);
       setError('Failed to add sample data: ' + err.message);
     }
-    
     setSeeding(false);
   };
 
   const handleClear = async () => {
-    if (!confirm('⚠️ WARNING: This will DELETE ALL data from your CRM (customers, employees, and deals). This cannot be undone!\n\nAre you sure you want to continue?')) return;
-    if (!confirm('Really sure? All your data will be permanently deleted!')) return;
+    if (!confirm('⚠️ WARNING: This will DELETE ALL data. This cannot be undone!\n\nAre you sure?')) return;
+    if (!confirm('Really sure? All data will be permanently deleted!')) return;
     
     setClearing(true);
     setError('');
-    
     try {
       const res = await fetch('/api/clear', { method: 'POST' });
       const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to clear');
-      }
-      
-      console.log('✅ Clear response:', data);
+      if (!res.ok) throw new Error(data.error || 'Failed to clear');
       await new Promise(r => setTimeout(r, 1500));
       loadData();
     } catch (err: any) {
-      console.error('❌ Clear error:', err);
       setError('Failed to clear data: ' + err.message);
     }
-    
     setClearing(false);
   };
 
@@ -103,15 +88,52 @@ export default function Dashboard() {
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
             <p className="text-slate-500 mt-1">Welcome back! Here is your business at a glance.</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
             <Link href="/customers" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">+ Customer</Link>
             <Link href="/deals" className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition shadow-sm shadow-blue-200">+ Deal</Link>
             <button onClick={() => setShowGuide(true)} className="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition shadow-sm shadow-violet-200">📘 Formulas</button>
+            
+            <div className="relative">
+              <button 
+                onClick={() => setShowMenu(!showMenu)} 
+                className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition shadow-sm text-xl"
+                title="More Options"
+              >
+                ⋮
+              </button>
+              
+              {showMenu && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)}></div>
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-20 overflow-hidden">
+                    <div className="px-4 py-2 border-b border-slate-100">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Admin Tools</p>
+                    </div>
+                    <button 
+                      onClick={() => { handleSeed(); setShowMenu(false); }}
+                      disabled={seeding}
+                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {seeding ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-600"></div> : '⚡'}
+                      {seeding ? 'Loading...' : 'Load Sample Data'}
+                    </button>
+                    <button 
+                      onClick={() => { handleClear(); setShowMenu(false); }}
+                      disabled={clearing}
+                      className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {clearing ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-red-600"></div> : '🗑️'}
+                      {clearing ? 'Clearing...' : 'Clear All Data'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             <strong>Error:</strong> {error}
           </div>
         )}
@@ -122,71 +144,21 @@ export default function Dashboard() {
             <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl animate-bounce">🚀</div>
             <h2 className="text-2xl font-bold text-slate-900 mb-3">Your CRM is ready for liftoff!</h2>
             <p className="text-slate-500 max-w-lg mx-auto mb-8">
-              Start building your pipeline by adding your first customer, or use the button below to instantly load sample data.
+              Start building your pipeline by adding your first customer, or use the menu above to explore.
+              <br/>
+              <button onClick={handleSeed} disabled={seeding} className="text-blue-600 hover:underline font-medium mt-2 disabled:opacity-50">
+                {seeding ? 'Loading sample data...' : 'Or click here to load sample data →'}
+              </button>
             </p>
             
-            <button 
-              onClick={handleSeed} 
-              disabled={seeding}
-              className="px-8 py-3 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-xl text-base font-bold hover:shadow-lg hover:scale-105 transition-all duration-200 disabled:opacity-50 flex items-center gap-2 mx-auto"
-            >
-              {seeding ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  Loading...
-                </>
-              ) : (
-                <>⚡ Load Sample Data</>
-              )}
-            </button>
-
-            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-              <StepCard num="1" title="Add Customers" desc="Build your client database with custom fields." />
+            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left max-w-4xl mx-auto">
+              <StepCard num="1" title="Add Customers" desc="Build your client database." />
               <StepCard num="2" title="Create Deals" desc="Track opportunities with smart probability." />
               <StepCard num="3" title="View Insights" desc="Forecast revenue and analyze your pipeline." />
             </div>
           </div>
         ) : (
           <>
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">🔧 Data Management</h3>
-              <div className="flex flex-wrap gap-3">
-                <button 
-                  onClick={handleSeed}
-                  disabled={seeding}
-                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-lg text-sm font-semibold hover:shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
-                >
-                  {seeding ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Adding...
-                    </>
-                  ) : (
-                    <>⚡ Add Sample Data</>
-                  )}
-                </button>
-                
-                <button 
-                  onClick={handleClear}
-                  disabled={clearing}
-                  className="px-5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-lg text-sm font-semibold hover:shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
-                >
-                  {clearing ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Clearing...
-                    </>
-                  ) : (
-                    <>🗑️ Clear All Data</>
-                  )}
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 mt-3">
-                💡 <strong>Add Sample Data:</strong> Instantly populate your CRM with realistic test data.<br/>
-                ⚠️ <strong>Clear All Data:</strong> Permanently delete all customers, employees, and deals.
-              </p>
-            </div>
-
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard title="Total Deals" value={deals.length.toString()} sub={`${openDeals.length} active`} icon="💼" color="bg-blue-50 text-blue-600" />
               <StatCard title="Est. Revenue" value={fmt(totalRev)} sub="Unweighted total" icon="💰" color="bg-emerald-50 text-emerald-600" />
@@ -194,7 +166,7 @@ export default function Dashboard() {
               <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-violet-50 text-violet-600" />
             </div>
 
-            {lhf.length > 0 && (
+            {lhf.length > 0 ? (
               <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
                 <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
                   <div className="flex justify-between items-center">
@@ -236,9 +208,7 @@ export default function Dashboard() {
                   ))}
                 </div>
               </div>
-            )}
-
-            {lhf.length === 0 && (
+            ) : (
               <div className="bg-gradient-to-r from-blue-500 to-violet-600 rounded-2xl p-8 text-white shadow-lg">
                 <h3 className="text-xl font-bold mb-2">No "Low Hanging Fruit" right now.</h3>
                 <p className="text-blue-100 mb-6">Focus on moving your WARM deals to HOT by sending quotations!</p>
@@ -258,12 +228,16 @@ export default function Dashboard() {
             </div>
             <div className="p-6 space-y-6">
               <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Probability Methods</h3>
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Element-Based Probability</h3>
+                <p className="text-xs text-slate-600 mb-3">Probability is automatically calculated by adding up completed sales elements. Max cap is 95%.</p>
                 <div className="space-y-2">
-                  <FormulaRow method="By Rating" formula="HOT=80%, WARM=50%, COLD=20%" />
-                  <FormulaRow method="By Days to Close" formula="Overdue=100%, ≤15d=90%, ≤30d=60%, >30d=30%, None=10%" />
-                  <FormulaRow method="By Deal Size" formula="≤RM10k=80%, ≤RM50k=60%, >RM50k=40%" />
-                  <FormulaRow method="Smart Blended" formula="Base(Rating) + Quotation(+10) + Timing ± Size (clamped 5-95%)" />
+                  <FormulaRow method="Base: COLD" formula="+10%" />
+                  <FormulaRow method="Base: WARM" formula="+30%" />
+                  <FormulaRow method="Base: HOT" formula="+50%" />
+                  <FormulaRow method="Contacted" formula="+10%" />
+                  <FormulaRow method="Quotation Sent" formula="+10%" />
+                  <FormulaRow method="Has PO Number" formula="+15%" />
+                  <FormulaRow method="Has Attachment" formula="+10%" />
                 </div>
               </section>
               <section>
@@ -271,7 +245,13 @@ export default function Dashboard() {
                 <div className="space-y-3">
                   <CalcBox label="Weighted Revenue" formula="Estimated Revenue × (Probability ÷ 100)" example="RM 50,000 × 80% = RM 40,000" />
                   <CalcBox label="Weighted Forecast" formula="Sum of all Weighted Revenues (open deals)" example="RM 40,000 + RM 15,000 = RM 55,000" />
+                  <CalcBox label="Weighted Ratio" formula="(Total Weighted ÷ Total Unweighted) × 100" example="(RM 55,000 ÷ RM 80,000) × 100 = 68.75%" />
+                  <CalcBox label="Avg Probability" formula="Sum of Probabilities ÷ Number of Deals" example="(80 + 50 + 20) ÷ 3 = 50%" />
                 </div>
+              </section>
+              <section>
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">⏱️ Duration</h3>
+                <CalcBox label="Deal Duration" formula="Deal Closed Date − Opened Date (days)" example="2024-03-15 − 2024-01-01 = 74 days (or 'Ongoing' if no close date)" />
               </section>
             </div>
             <div className="sticky bottom-0 bg-white border-t border-slate-200 p-5 flex justify-end">
