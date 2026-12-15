@@ -10,11 +10,12 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       data: {
         customerId: body.customerId,
         openDate: new Date(body.openDate),
-        projectStartDate: new Date(body.projectStartDate),
+        projectStartDate: new Date(body.openDate),
         projectClosedDate: body.projectClosedDate ? new Date(body.projectClosedDate) : null,
         probability: parseInt(body.probability) || 0,
         estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
         quotationSent: body.quotationSent,
+        contacted: body.contacted,
         rating: body.rating,
         description: body.description || '',
         poNumber: body.poNumber || null,
