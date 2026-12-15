@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
       businessPhone: body.businessPhone,
       address: body.address,
       email: body.email,
+      customData: body.customData || {}, // Save custom columns here
     }
   });
   return NextResponse.json(customer, { status: 201 });
