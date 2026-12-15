@@ -9,6 +9,7 @@ export default function Dashboard() {
   const [seeding, setSeeding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [error, setError] = useState('');
 
   const loadData = () => {
     Promise.all([
@@ -18,6 +19,10 @@ export default function Dashboard() {
       setDeals(Array.isArray(d) ? d : []);
       setCustomers(Array.isArray(c) ? c : []);
       setLoading(false);
+    }).catch(err => {
+      console.error('Load error:', err);
+      setError('Failed to load data');
+      setLoading(false);
     });
   };
 
@@ -26,9 +31,24 @@ export default function Dashboard() {
   const handleSeed = async () => {
     if (!confirm('This will add sample data to your CRM. Continue?')) return;
     setSeeding(true);
-    await fetch('/api/seed', { method: 'POST' });
-    await new Promise(r => setTimeout(r, 1000));
-    loadData();
+    setError('');
+    
+    try {
+      const res = await fetch('/api/seed', { method: 'POST' });
+      const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to seed');
+      }
+      
+      console.log('✅ Seed response:', data);
+      await new Promise(r => setTimeout(r, 1500));
+      loadData();
+    } catch (err: any) {
+      console.error('❌ Seed error:', err);
+      setError('Failed to add sample data: ' + err.message);
+    }
+    
     setSeeding(false);
   };
 
@@ -37,18 +57,31 @@ export default function Dashboard() {
     if (!confirm('Really sure? All your data will be permanently deleted!')) return;
     
     setClearing(true);
-    await fetch('/api/clear', { method: 'POST' });
-    await new Promise(r => setTimeout(r, 1000));
-    loadData();
+    setError('');
+    
+    try {
+      const res = await fetch('/api/clear', { method: 'POST' });
+      const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to clear');
+      }
+      
+      console.log('✅ Clear response:', data);
+      await new Promise(r => setTimeout(r, 1500));
+      loadData();
+    } catch (err: any) {
+      console.error('❌ Clear error:', err);
+      setError('Failed to clear data: ' + err.message);
+    }
+    
     setClearing(false);
   };
 
-  // Derived Stats
   const openDeals = deals.filter(d => !d.projectClosedDate);
   const totalRev = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const hotDeals = openDeals.filter(d => d.rating === 'HOT').length;
   
-  // Low Hanging Fruit Logic
   const lhf = openDeals.filter(d => d.rating === 'HOT' && d.quotationSent && Number(d.probability) > 80);
   const lhfTotal = lhf.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
@@ -65,7 +98,6 @@ export default function Dashboard() {
     <div className="min-h-screen bg-slate-50 p-8">
       <div className="max-w-7xl mx-auto space-y-8">
         
-        {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
@@ -78,32 +110,35 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+            <strong>Error:</strong> {error}
+          </div>
+        )}
+
         {isEmpty ? (
-          /* 🌟 BEAUTIFUL EMPTY STATE */
           <div className="bg-white rounded-2xl border border-slate-200 shadow-lg p-12 text-center relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
             <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl animate-bounce">🚀</div>
             <h2 className="text-2xl font-bold text-slate-900 mb-3">Your CRM is ready for liftoff!</h2>
             <p className="text-slate-500 max-w-lg mx-auto mb-8">
-              Start building your pipeline by adding your first customer, or use the buttons below to explore the system.
+              Start building your pipeline by adding your first customer, or use the button below to instantly load sample data.
             </p>
             
-            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
-              <button 
-                onClick={handleSeed} 
-                disabled={seeding}
-                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-xl text-base font-bold hover:shadow-lg hover:scale-105 transition-all duration-200 disabled:opacity-50 flex items-center gap-2"
-              >
-                {seeding ? (
-                  <>
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                    Loading...
-                  </>
-                ) : (
-                  <>⚡ Load Sample Data</>
-                )}
-              </button>
-            </div>
+            <button 
+              onClick={handleSeed} 
+              disabled={seeding}
+              className="px-8 py-3 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-xl text-base font-bold hover:shadow-lg hover:scale-105 transition-all duration-200 disabled:opacity-50 flex items-center gap-2 mx-auto"
+            >
+              {seeding ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  Loading...
+                </>
+              ) : (
+                <>⚡ Load Sample Data</>
+              )}
+            </button>
 
             <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
               <StepCard num="1" title="Add Customers" desc="Build your client database with custom fields." />
@@ -112,9 +147,7 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          /* 📊 POPULATED DASHBOARD */
           <>
-            {/* Data Management Buttons */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4">🔧 Data Management</h3>
               <div className="flex flex-wrap gap-3">
@@ -154,7 +187,6 @@ export default function Dashboard() {
               </p>
             </div>
 
-            {/* Stat Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard title="Total Deals" value={deals.length.toString()} sub={`${openDeals.length} active`} icon="💼" color="bg-blue-50 text-blue-600" />
               <StatCard title="Est. Revenue" value={fmt(totalRev)} sub="Unweighted total" icon="💰" color="bg-emerald-50 text-emerald-600" />
@@ -162,7 +194,6 @@ export default function Dashboard() {
               <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-violet-50 text-violet-600" />
             </div>
 
-            {/* 🎯 Low Hanging Fruit Widget */}
             {lhf.length > 0 && (
               <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
                 <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
@@ -207,7 +238,6 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* Quick Actions if no LHF */}
             {lhf.length === 0 && (
               <div className="bg-gradient-to-r from-blue-500 to-violet-600 rounded-2xl p-8 text-white shadow-lg">
                 <h3 className="text-xl font-bold mb-2">No "Low Hanging Fruit" right now.</h3>
@@ -219,7 +249,6 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Formulas Modal */}
       {showGuide && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto">
@@ -255,7 +284,6 @@ export default function Dashboard() {
   );
 }
 
-// Helper Components
 function StatCard({ title, value, sub, icon, color }: any) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all duration-200 group">
