@@ -21,7 +21,6 @@ export async function POST(request: NextRequest) {
       estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
       quotationSent: body.quotationSent || false,
       contacted: body.contacted || false,
-      stage: body.stage || 'PROSPECTING',
       description: body.description || '',
       poNumber: body.poNumber || null,
       attachmentName: body.attachmentName || null,
