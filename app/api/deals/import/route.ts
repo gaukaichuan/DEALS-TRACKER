@@ -20,11 +20,10 @@ export async function POST(request: NextRequest) {
           openDate: openDate,
           projectStartDate: openDate,
           projectClosedDate: (row['Deal Closed Date'] || row.projectClosedDate) ? new Date(row['Deal Closed Date'] || row.projectClosedDate) : null, 
-          probability: parseInt(row.Probability || row.probability) || 10, 
+          probability: parseInt(row.Probability || row.probability) || 50, 
           estimatedRevenue: parseFloat(row['Estimated Revenue'] || row.estimatedRevenue) || 0, 
           quotationSent: (row['Quotation Sent'] || row.quotationSent || '').toLowerCase() === 'yes', 
           contacted: (row['Contacted'] || row.contacted || '').toLowerCase() === 'yes',
-          stage: row.Stage || row.stage || 'PROSPECTING',
           description: row.Description || row.description || '' 
         } 
       });
