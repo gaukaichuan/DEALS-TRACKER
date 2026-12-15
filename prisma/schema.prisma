@@ -7,15 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Rating {
-  HOT
-  WARM
-  COLD
+enum Stage {
+  PROSPECTING
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
 }
 
 model Settings {
   id     String @id @default("global")
-  method String @default("BLENDED")
+  method String @default("STAGE")
   hot    Int    @default(80)
   warm   Int    @default(50)
   cold   Int    @default(20)
@@ -64,7 +66,7 @@ model Deal {
   estimatedRevenue  Float
   quotationSent     Boolean  @default(false)
   contacted         Boolean  @default(false)
-  rating            Rating   @default(COLD)
+  stage             Stage    @default(PROSPECTING)
   description       String   @default("")
   poNumber          String?  @db.VarChar(100)
   attachmentName    String?  @db.VarChar(255)
