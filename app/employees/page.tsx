@@ -30,9 +30,13 @@ export default function EmployeesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div><h1 className="text-2xl font-bold text-slate-900">Employees</h1><p className="text-slate-500 text-sm mt-1">Manage your team members.</p></div>
-        <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Employees</h1>
+          <p className="text-slate-500 text-sm mt-1">Manage your team members.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href="/templates/employees_template.csv" download className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition flex items-center gap-2">📄 Template</a>
           <a href="/api/employees/export" download="employees.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
           <button onClick={() => setShowForm(!showForm)} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New</button>
@@ -52,9 +56,25 @@ export default function EmployeesPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <table className="min-w-full divide-y divide-slate-100">
-          <thead className="bg-slate-50"><tr><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Name</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Department</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Email</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Mobile</th></tr></thead>
+          <thead className="bg-slate-50">
+            <tr>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Name</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Department</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Mobile</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Address</th>
+            </tr>
+          </thead>
           <tbody className="bg-white divide-y divide-slate-100">
-            {employees.map(emp => (<tr key={emp.id} className="hover:bg-slate-50"><td className="px-6 py-4 text-sm font-medium text-slate-900">{emp.name}</td><td className="px-6 py-4 text-sm text-slate-600">{emp.department}</td><td className="px-6 py-4 text-sm text-blue-600">{emp.email}</td><td className="px-6 py-4 text-sm text-slate-600">{emp.mobilePhone}</td></tr>))}
+            {employees.map(emp => (
+              <tr key={emp.id} className="hover:bg-slate-50">
+                <td className="px-6 py-4 text-sm font-medium text-slate-900">{emp.name}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{emp.department}</td>
+                <td className="px-6 py-4 text-sm text-blue-600">{emp.email}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{emp.mobilePhone}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{emp.address}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
