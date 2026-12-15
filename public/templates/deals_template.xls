@@ -1,2 +1,33 @@
-Customer,PO Number,Open Date,Project Start,Project Closed,Probability,Estimated Revenue,Quotation Sent,Rating,Description
-[SAMPLE - REPLACE] Acme Corp,[SAMPLE - REPLACE] PO-2024-001,[SAMPLE - REPLACE] 2024-01-01,[SAMPLE - REPLACE] 2024-02-01,[SAMPLE - REPLACE] 2024-06-01,[SAMPLE - REPLACE] 80,[SAMPLE - REPLACE] 50000,[SAMPLE - REPLACE] Yes,[SAMPLE - REPLACE] HOT,[SAMPLE - REPLACE] Initial discovery call completed
+<html>
+<head>
+<meta charset="UTF-8">
+</head>
+<body>
+<table border="1">
+<tr>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Customer</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">PO Number</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Open Date</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Project Start</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Project Closed</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Probability</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Estimated Revenue</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Quotation Sent</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Rating</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Description</th>
+</tr>
+<tr>
+<td style="color:red; font-style:italic;">Acme Corp</td>
+<td style="color:red; font-style:italic;">PO-2024-001</td>
+<td style="color:red; font-style:italic;">2024-01-01</td>
+<td style="color:red; font-style:italic;">2024-02-01</td>
+<td style="color:red; font-style:italic;">2024-06-01</td>
+<td style="color:red; font-style:italic;">80</td>
+<td style="color:red; font-style:italic;">50000</td>
+<td style="color:red; font-style:italic;">Yes</td>
+<td style="color:red; font-style:italic;">HOT</td>
+<td style="color:red; font-style:italic;">Initial discovery call</td>
+</tr>
+</table>
+</body>
+</html>
