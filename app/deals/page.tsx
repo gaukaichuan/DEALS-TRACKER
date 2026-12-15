@@ -1,21 +1,20 @@
 'use client';
 import { useState, useEffect } from 'react';
 
-// ---- Single source of truth for the probability formula ----
-function probFromDays(closedDate: any): number {
-  if (!closedDate) return 20;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const daysLeft = Math.ceil((new Date(closedDate).getTime() - today.getTime()) / 86400000);
-  const p = Math.round(Math.min(95, Math.max(15, 95 - 0.5 * daysLeft)));
-  return p;
-}
-function daysLeftLabel(closedDate: any): string {
-  if (!closedDate) return 'no target date';
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const d = Math.ceil((new Date(closedDate).getTime() - today.getTime()) / 86400000);
-  if (d < 0) return `${Math.abs(d)} days overdue`;
-  if (d === 0) return 'closing today';
-  return `in ${d} days`;
+// ---- Element-Based Probability Formula ----
+function calcElementProb(data: any): number {
+  let p = 0;
+  // 1. Base Rating
+  if (data.rating === 'HOT') p += 50;
+  else if (data.rating === 'WARM') p += 30;
+  else p += 10; // COLD
+
+  // 2. Checklist Elements
+  if (data.quotationSent) p += 20;
+  if (data.poNumber && String(data.poNumber).trim() !== '') p += 20;
+  if (data.attachmentName && String(data.attachmentName).trim() !== '') p += 10;
+
+  return Math.min(95, p); // Cap at 95%
 }
 
 export default function DealsPage() {
@@ -29,7 +28,7 @@ export default function DealsPage() {
 
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectClosedDate: '',
-    probability: '20', estimatedRevenue: '', quotationSent: false, rating: 'WARM', description: '',
+    probability: '10', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '',
     poNumber: '', attachmentName: '', attachmentData: ''
   });
 
@@ -43,11 +42,11 @@ export default function DealsPage() {
       .catch(console.error);
   }, []);
 
-  // Auto-recompute probability whenever the Closed Date changes
+  // Auto-recompute probability whenever checklist elements change
   useEffect(() => {
-    const p = probFromDays(formData.projectClosedDate);
+    const p = calcElementProb(formData);
     if (formData.probability !== String(p)) setFormData(prev => ({ ...prev, probability: String(p) }));
-  }, [formData.projectClosedDate]);
+  }, [formData.rating, formData.quotationSent, formData.poNumber, formData.attachmentName]);
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
 
@@ -83,7 +82,7 @@ export default function DealsPage() {
     e.preventDefault();
     const payload = {
       ...formData,
-      probability: probFromDays(formData.projectClosedDate),
+      probability: calcElementProb(formData),
       estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0,
     };
     if (editingId) {
@@ -94,7 +93,7 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '20', estimatedRevenue: '', quotationSent: false, rating: 'WARM', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '10', estimatedRevenue: '', quotationSent: false, rating: 'COLD', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
@@ -104,7 +103,7 @@ export default function DealsPage() {
   };
 
   const recalcAll = async () => {
-    if (!confirm('Recalculate probability for ALL deals using the days-to-close formula?')) return;
+    if (!confirm('Recalculate probability for ALL deals using the element checklist?')) return;
     setRecalcing(true);
     const res = await fetch('/api/settings/apply', { method: 'POST' });
     const r = await res.json();
@@ -137,14 +136,14 @@ export default function DealsPage() {
 
   if (isLoading) return (<div className="flex flex-col items-center justify-center h-64 gap-3"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-sm text-slate-500">Loading...</p></div>);
 
-  const liveP = probFromDays(formData.projectClosedDate);
+  const liveP = calcElementProb(formData);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Deals & Opportunities</h1>
-          <p className="text-slate-500 text-sm mt-1">Probability is auto-calculated from the days remaining to the Deal Closed Date.</p>
+          <p className="text-slate-500 text-sm mt-1">Probability is auto-calculated based on completed sales elements.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={recalcAll} disabled={recalcing} className="px-4 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition disabled:opacity-50 flex items-center gap-2">
@@ -168,13 +167,27 @@ export default function DealsPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Live formula box */}
+            
+            {/* Live Checklist Formula Box */}
             <div className="md:col-span-2 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <label className="text-xs font-bold text-blue-700 uppercase tracking-wider">🎯 Probability (auto from days to close)</label>
-              <p className="font-mono text-xs text-slate-700 mt-1">P = 95 − 0.5 × days_to_close (clamped 15–95%; no date = 20%)</p>
-              <p className="text-sm text-slate-800 mt-2 font-semibold">
-                Closed date: {formData.projectClosedDate ? daysLeftLabel(formData.projectClosedDate) : 'not set'} → <span className="text-blue-700">P = {liveP}%</span>
-              </p>
+              <label className="text-xs font-bold text-blue-700 uppercase tracking-wider">🎯 Probability Checklist (Auto-calculated)</label>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mt-3 text-xs font-mono text-slate-700">
+                <div className={`p-2 rounded border ${formData.rating === 'HOT' ? 'bg-rose-100 border-rose-300 text-rose-800' : formData.rating === 'WARM' ? 'bg-amber-100 border-amber-300 text-amber-800' : 'bg-slate-100 border-slate-300'}`}>
+                  Rating: {formData.rating} <br/> (+{formData.rating === 'HOT' ? 50 : formData.rating === 'WARM' ? 30 : 10}%)
+                </div>
+                <div className={`p-2 rounded border ${formData.quotationSent ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
+                  Quote Sent <br/> ({formData.quotationSent ? '+20%' : '+0%'})
+                </div>
+                <div className={`p-2 rounded border ${formData.poNumber ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
+                  Has PO Number <br/> ({formData.poNumber ? '+20%' : '+0%'})
+                </div>
+                <div className={`p-2 rounded border ${formData.attachmentName ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-100 border-slate-300'}`}>
+                  Has Attachment <br/> ({formData.attachmentName ? '+10%' : '+0%'})
+                </div>
+                <div className="p-2 rounded border bg-blue-600 border-blue-700 text-white font-bold flex flex-col justify-center items-center">
+                  TOTAL <br/> <span className="text-xl">{liveP}%</span>
+                </div>
+              </div>
             </div>
 
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer</label>
@@ -187,15 +200,15 @@ export default function DealsPage() {
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Rating</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.rating} onChange={e => setFormData({...formData, rating: e.target.value})}>
-                <option value="HOT">🔥 HOT</option><option value="WARM">⚠️ WARM</option><option value="COLD">❄️ COLD</option>
+                <option value="HOT">🔥 HOT (+50%)</option><option value="WARM">⚠️ WARM (+30%)</option><option value="COLD">❄️ COLD (+10%)</option>
               </select>
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%) <span className="text-blue-600 normal-case">🔒 auto</span></label>
               <input type="number" readOnly className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-slate-100 font-bold" value={formData.probability} />
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
-            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm">Quotation Sent</span></label></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment (Max 500KB)</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
+            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm">Quotation Sent (+20%)</span></label></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment (+10%)</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
             <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
             <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
               <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
@@ -264,7 +277,6 @@ export default function DealsPage() {
                 <DetailRow label="Opened Date" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
                 <DetailRow label="Duration (Closed − Opened)" value={calculateDuration(selectedDeal.openDate, selectedDeal.projectClosedDate)} />
-                <DetailRow label="Days to Close" value={daysLeftLabel(selectedDeal.projectClosedDate)} />
               </div>
               {selectedDeal.description && <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Description</h4><p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedDeal.description}</p></div>}
               <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedDeal.attachmentName ? (<a href={selectedDeal.attachmentData} download={selectedDeal.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedDeal.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached. Click Edit to upload.</p>)}</div>
