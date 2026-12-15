@@ -48,6 +48,9 @@ model Deal {
   quotationSent     Boolean  @default(false)
   rating            Rating   @default(COLD)
   description       String   @default("")
+  poNumber          String?  @db.VarChar(100)
+  attachmentName    String?  @db.VarChar(255)
+  attachmentData    String?  @db.Text
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
