@@ -19,15 +19,19 @@ export async function POST(request: NextRequest) {
         prob = Math.round(Math.min(95, Math.max(15, 95 - 0.5 * daysLeft)));
       }
 
+      const openDate = new Date(row['Open Date'] || row.openDate || new Date());
+
       await prisma.deal.create({ 
         data: { 
           customerId: customer.id, 
           poNumber: row['PO Number'] || row.poNumber || '', 
-          openDate: new Date(row['Open Date'] || row.openDate || new Date()), 
+          openDate: openDate,
+          projectStartDate: openDate, // 👈 FIX: mirror openDate since we removed project start from UI
           projectClosedDate: (row['Deal Closed Date'] || row.projectClosedDate) ? new Date(row['Deal Closed Date'] || row.projectClosedDate) : null, 
           probability: parseInt(row.Probability || row.probability) || prob, 
           estimatedRevenue: parseFloat(row['Estimated Revenue'] || row.estimatedRevenue) || 0, 
           quotationSent: (row['Quotation Sent'] || row.quotationSent || '').toLowerCase() === 'yes', 
+          contacted: (row['Contacted'] || row.contacted || '').toLowerCase() === 'yes', // 👈 NEW
           rating: row.Rating || row.rating || 'COLD', 
           description: row.Description || row.description || '' 
         } 
