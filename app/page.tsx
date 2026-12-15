@@ -58,7 +58,7 @@ export default function Dashboard() {
   };
 
   const handleRecalc = async () => {
-    if (!confirm('Recalculate probability for ALL deals using the element checklist?')) return;
+    if (!confirm('Recalculate probability for ALL deals based on their current Sales Stage?')) return;
     setRecalcing(true); setError('');
     try {
       const res = await fetch('/api/settings/apply', { method: 'POST' });
@@ -69,11 +69,17 @@ export default function Dashboard() {
     setRecalcing(false);
   };
 
+  // Derived Stats (Updated for Stage-Based Model)
   const openDeals = deals.filter(d => !d.projectClosedDate);
   const totalRev = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
-  const hotDeals = openDeals.filter(d => d.rating === 'HOT').length;
-  const lhf = openDeals.filter(d => d.rating === 'HOT' && d.quotationSent && Number(d.probability) > 80);
+  
+  // Replaced "Hot Deals" with "In Negotiation" (Stage: NEGOTIATION)
+  const negotiationDeals = openDeals.filter(d => d.stage === 'NEGOTIATION').length;
+  
+  // Low Hanging Fruit: Deals in Negotiation stage with Quotation Sent
+  const lhf = openDeals.filter(d => d.stage === 'NEGOTIATION' && d.quotationSent);
   const lhfTotal = lhf.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+  
   const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
   const isEmpty = deals.length === 0 && customers.length === 0;
 
@@ -143,7 +149,7 @@ export default function Dashboard() {
             </p>
             <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left max-w-4xl mx-auto">
               <StepCard num="1" title="Add Customers" desc="Build your client database." />
-              <StepCard num="2" title="Create Deals" desc="Track opportunities with smart probability." />
+              <StepCard num="2" title="Create Deals" desc="Track opportunities through sales stages." />
               <StepCard num="3" title="View Insights" desc="Forecast revenue and analyze your pipeline." />
             </div>
           </div>
@@ -152,14 +158,15 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard title="Total Deals" value={deals.length.toString()} sub={`${openDeals.length} active`} icon="💼" color="bg-blue-50 text-blue-600" />
               <StatCard title="Est. Revenue" value={fmt(totalRev)} sub="Unweighted total" icon="💰" color="bg-emerald-50 text-emerald-600" />
-              <StatCard title="Hot Deals" value={hotDeals.toString()} sub="High priority" icon="🔥" color="bg-rose-50 text-rose-600" />
-              <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-violet-50 text-violet-600" />
+              <StatCard title="In Negotiation" value={negotiationDeals.toString()} sub="High priority deals" icon="🤝" color="bg-violet-50 text-violet-600" />
+              <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-rose-50 text-rose-600" />
             </div>
+            
             {lhf.length > 0 ? (
               <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
                 <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
                   <div className="flex justify-between items-center">
-                    <div><h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span></h3><p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent &amp; &gt;80% Probability.</p></div>
+                    <div><h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span></h3><p className="text-sm text-emerald-700 mt-1">Deals in Negotiation stage with Quotation Sent.</p></div>
                     <div className="text-right"><p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p><p className="text-2xl font-bold text-emerald-900">{fmt(lhfTotal)}</p></div>
                   </div>
                 </div>
@@ -167,7 +174,7 @@ export default function Dashboard() {
                   {lhf.map(deal => (
                     <div key={deal.id} className="p-4 flex justify-between items-center hover:bg-slate-50 transition">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-sm">{(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}</div>
+                        <div className="w-10 h-10 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center font-bold text-sm">{(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}</div>
                         <div><h4 className="font-semibold text-slate-900">{deal.customer?.companyName}</h4><p className="text-xs text-slate-500">{deal.description || 'No description'}</p></div>
                       </div>
                       <div className="flex items-center gap-6">
@@ -180,8 +187,8 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="bg-gradient-to-r from-blue-500 to-violet-600 rounded-2xl p-8 text-white shadow-lg">
-                <h3 className="text-xl font-bold mb-2">No "Low Hanging Fruit" right now.</h3>
-                <p className="text-blue-100 mb-6">Focus on moving your WARM deals to HOT by sending quotations!</p>
+                <h3 className="text-xl font-bold mb-2">No deals in Negotiation right now.</h3>
+                <p className="text-blue-100 mb-6">Focus on moving your Proposal deals to Negotiation by getting that PO!</p>
                 <Link href="/deals" className="inline-block px-6 py-2 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition">Go to Deals →</Link>
               </div>
             )}
@@ -194,10 +201,15 @@ export default function Dashboard() {
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-slate-200 p-5 flex justify-between items-center"><h2 className="text-xl font-bold text-slate-900">📘 Calculation Formulas</h2><button onClick={() => setShowGuide(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button></div>
             <div className="p-6 space-y-6">
-              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Element-Based Probability</h3><p className="text-xs text-slate-600 mb-3">Probability is automatically calculated by adding up completed sales elements. Max cap is 95%.</p>
+              <section>
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Stage-Based Probability (Salesforce/HubSpot Model)</h3>
+                <p className="text-xs text-slate-600 mb-3">Probability is strictly tied to the Sales Stage. Move the deal forward to increase probability automatically.</p>
                 <div className="space-y-2">
-                  <FormulaRow method="Base: COLD" formula="+10%" /><FormulaRow method="Base: WARM" formula="+30%" /><FormulaRow method="Base: HOT" formula="+50%" />
-                  <FormulaRow method="Contacted" formula="+10%" /><FormulaRow method="Quotation Sent" formula="+10%" /><FormulaRow method="Has PO Number" formula="+15%" /><FormulaRow method="Has Attachment" formula="+10%" />
+                  <FormulaRow method="🌱 Prospecting" formula="10%  (Just a lead)" />
+                  <FormulaRow method="🔍 Qualified" formula="30%  (Interest confirmed)" />
+                  <FormulaRow method="📄 Proposal Sent" formula="60%  (Quotation sent)" />
+                  <FormulaRow method="🤝 Negotiation" formula="85%  (Final terms/PO)" />
+                  <FormulaRow method="🏆 Closed Won" formula="100% (Deal signed)" />
                 </div>
               </section>
               <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">💰 Revenue & Ratio</h3>
