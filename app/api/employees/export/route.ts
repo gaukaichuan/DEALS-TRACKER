@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
+export const dynamic = 'force-dynamic'; // 👈 This fixes the build error
+
 export async function GET() {
   const employees = await prisma.employee.findMany({ orderBy: { createdAt: 'desc' } });
   const headers = ['Name', 'Department', 'Email', 'Mobile Phone', 'Address'];
