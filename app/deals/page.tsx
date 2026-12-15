@@ -1,18 +1,26 @@
 'use client';
 import { useState, useEffect } from 'react';
 
-// ---- Element-Based Probability Formula ----
-function calcElementProb(data: any): number {
-  let p = 0;
-  if (data.rating === 'HOT') p += 50;
-  else if (data.rating === 'WARM') p += 30;
-  else p += 10; // COLD
-  if (data.contacted) p += 10;
-  if (data.quotationSent) p += 10;
-  if (data.poNumber && String(data.poNumber).trim() !== '') p += 15;
-  if (data.attachmentName && String(data.attachmentName).trim() !== '') p += 10;
-  return Math.min(95, p);
+// Industry-Standard Stage-Based Probability
+function getProbFromStage(stage: string, hasClosedDate: boolean): number {
+  if (hasClosedDate) return 100;
+  switch (stage) {
+    case 'QUALIFIED': return 30;
+    case 'PROPOSAL': return 60;
+    case 'NEGOTIATION': return 85;
+    case 'CLOSED_WON': return 100;
+    case 'PROSPECTING':
+    default: return 10;
+  }
 }
+
+const STAGE_LABELS: Record<string, string> = {
+  PROSPECTING: '🌱 Prospecting (10%)',
+  QUALIFIED: '🔍 Qualified (30%)',
+  PROPOSAL: '📄 Proposal Sent (60%)',
+  NEGOTIATION: '🤝 Negotiation (85%)',
+  CLOSED_WON: '🏆 Closed Won (100%)'
+};
 
 export default function DealsPage() {
   const [deals, setDeals] = useState<any[]>([]);
@@ -21,11 +29,10 @@ export default function DealsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [recalcing, setRecalcing] = useState(false);
 
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectClosedDate: '',
-    probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, rating: 'COLD', description: '',
+    probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, stage: 'PROSPECTING', description: '',
     poNumber: '', attachmentName: '', attachmentData: ''
   });
 
@@ -39,10 +46,11 @@ export default function DealsPage() {
       .catch(console.error);
   }, []);
 
+  // Auto-update probability when stage or closed date changes
   useEffect(() => {
-    const p = calcElementProb(formData);
+    const p = getProbFromStage(formData.stage, !!formData.projectClosedDate);
     if (formData.probability !== String(p)) setFormData(prev => ({ ...prev, probability: String(p) }));
-  }, [formData.rating, formData.quotationSent, formData.contacted, formData.poNumber, formData.attachmentName]);
+  }, [formData.stage, formData.projectClosedDate]);
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
 
@@ -61,7 +69,7 @@ export default function DealsPage() {
     setFormData({
       customerId: deal.customerId, openDate: toDateInput(deal.openDate), projectClosedDate: toDateInput(deal.projectClosedDate),
       probability: String(deal.probability), estimatedRevenue: String(deal.estimatedRevenue),
-      quotationSent: deal.quotationSent, contacted: deal.contacted || false, rating: deal.rating,
+      quotationSent: deal.quotationSent, contacted: deal.contacted || false, stage: deal.stage || 'PROSPECTING',
       description: deal.description || '', poNumber: deal.poNumber || '', attachmentName: deal.attachmentName || '', attachmentData: deal.attachmentData || '',
     });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +77,11 @@ export default function DealsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { ...formData, probability: calcElementProb(formData), estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
+    const payload = { 
+      ...formData, 
+      probability: getProbFromStage(formData.stage, !!formData.projectClosedDate), 
+      estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 
+    };
     if (editingId) {
       const res = await fetch(`/api/deals/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) { const u = await res.json(); setDeals(deals.map(d => d.id === u.id ? u : d)); } else { alert('Failed to update deal.'); return; }
@@ -78,23 +90,13 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, rating: 'COLD', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '10', estimatedRevenue: '', quotationSent: false, contacted: false, stage: 'PROSPECTING', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this deal?')) return;
     const res = await fetch(`/api/deals/${id}`, { method: 'DELETE' });
     if (res.ok) { setDeals(deals.filter(d => d.id !== id)); setSelectedDeal(null); }
-  };
-
-  const recalcAll = async () => {
-    if (!confirm('Recalculate probability for ALL deals using the element checklist?')) return;
-    setRecalcing(true);
-    const res = await fetch('/api/settings/apply', { method: 'POST' });
-    const r = await res.json();
-    setRecalcing(false);
-    if (r.success) { alert(`✅ Done! Updated ${r.updated} of ${r.total} deals.`); window.location.reload(); }
-    else alert('❌ ' + (r.error || 'Failed'));
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,20 +122,14 @@ export default function DealsPage() {
 
   if (isLoading) return (<div className="flex flex-col items-center justify-center h-64 gap-3"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-sm text-slate-500">Loading...</p></div>);
 
-  const liveP = calcElementProb(formData);
-  const ratingVal = formData.rating === 'HOT' ? 50 : formData.rating === 'WARM' ? 30 : 10;
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Deals & Opportunities</h1>
-          <p className="text-slate-500 text-sm mt-1">Probability is auto-calculated based on completed sales elements.</p>
+          <p className="text-slate-500 text-sm mt-1">Probability is auto-calculated based on Sales Stage (Salesforce/HubSpot model).</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={recalcAll} disabled={recalcing} className="px-4 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition disabled:opacity-50 flex items-center gap-2">
-            {recalcing ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div> : '⚡'} Recalc All
-          </button>
           <a href="/templates/deals_template.xls" download="deals_template.xls" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition">📄 Template</a>
           <a href="/api/deals/export" download="deals.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
@@ -152,28 +148,16 @@ export default function DealsPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-            {/* 🎯 REDESIGNED Auto-Probability Strip */}
-            <div className="md:col-span-2 p-5 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xl">🎯</span>
-                  <div>
-                    <p className="text-xs font-bold text-blue-700 uppercase tracking-wider">Auto Probability</p>
-                    <p className="text-[11px] text-slate-500">Calculated from completed sales elements</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</span>
-                  <span className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-lg font-bold shadow-sm shadow-blue-300">{liveP}%</span>
-                </div>
+            
+            {/* Stage Info Box */}
+            <div className="md:col-span-2 p-4 bg-blue-50 rounded-lg border border-blue-200 flex justify-between items-center">
+              <div>
+                <p className="text-xs font-bold text-blue-700 uppercase">Current Stage</p>
+                <p className="text-sm text-slate-700 mt-1">{STAGE_LABELS[formData.stage] || 'Prospecting'}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Token active label={formData.rating} value={ratingVal} tone="rating" />
-                <Token active={!!formData.contacted} label="Contacted" value={10} />
-                <Token active={!!formData.quotationSent} label="Quotation" value={10} />
-                <Token active={!!formData.poNumber} label="PO Number" value={15} />
-                <Token active={!!formData.attachmentName} label="Attachment" value={10} />
+              <div className="text-right">
+                <p className="text-xs font-bold text-blue-700 uppercase">Auto Probability</p>
+                <p className="text-2xl font-bold text-blue-900">{formData.probability}%</p>
               </div>
             </div>
 
@@ -184,10 +168,10 @@ export default function DealsPage() {
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">PO Number</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.poNumber} onChange={e => setFormData({...formData, poNumber: e.target.value})} placeholder="e.g. PO-2024-001" /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Opened Date</label><input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Rating</label>
-              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.rating} onChange={e => setFormData({...formData, rating: e.target.value})}>
-                <option value="HOT">🔥 HOT</option><option value="WARM">⚠️ WARM</option><option value="COLD">❄️ COLD</option>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date <span className="text-slate-400 normal-case">(Auto-sets 100%)</span></label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Sales Stage</label>
+              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-semibold" value={formData.stage} onChange={e => setFormData({...formData, stage: e.target.value})}>
+                {Object.entries(STAGE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%) <span className="text-blue-600 normal-case">🔒 auto</span></label>
@@ -216,14 +200,20 @@ export default function DealsPage() {
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Probability</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Est. Revenue</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Quotation</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Stage</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">File</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Rating</th>
             </tr></thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {deals.length === 0 ? (<tr><td colSpan={9} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
+              {deals.length === 0 ? (<tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
                 deals.map((deal) => {
                   const weightedRev = (Number(deal.probability || 0) / 100) * Number(deal.estimatedRevenue || 0);
+                  const stageColors: Record<string, string> = {
+                    PROSPECTING: 'bg-slate-100 text-slate-700 border-slate-200',
+                    QUALIFIED: 'bg-blue-50 text-blue-700 border-blue-200',
+                    PROPOSAL: 'bg-amber-50 text-amber-700 border-amber-200',
+                    NEGOTIATION: 'bg-violet-50 text-violet-700 border-violet-200',
+                    CLOSED_WON: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  };
                   return (
                     <tr key={deal.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
@@ -232,9 +222,8 @@ export default function DealsPage() {
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
-                      <td className="px-6 py-4">{deal.quotationSent ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">✅ Sent</span> : <span className="px-2 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">⏳ Pending</span>}</td>
+                      <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${stageColors[deal.stage] || stageColors.PROSPECTING}`}>{STAGE_LABELS[deal.stage]?.split(' ')[0] || 'Prospecting'}</span></td>
                       <td className="px-6 py-4 text-sm">{deal.attachmentName ? <a href={deal.attachmentData} download={deal.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline">📎 {deal.attachmentName.length > 15 ? deal.attachmentName.substring(0,15)+'...' : deal.attachmentName}</a> : <span className="text-slate-400">-</span>}</td>
-                      <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${deal.rating === 'HOT' ? 'bg-rose-50 text-rose-700 border-rose-200' : deal.rating === 'WARM' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>{deal.rating === 'HOT' && '🔥 '}{deal.rating === 'WARM' && '⚠️ '}{deal.rating === 'COLD' && '❄️ '}{deal.rating}</span></td>
                     </tr>
                   );
                 })
@@ -249,7 +238,7 @@ export default function DealsPage() {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full my-8">
             <div className="border-b border-slate-200 p-6 flex justify-between items-start">
-              <div><h2 className="text-2xl font-bold text-slate-900">{selectedDeal.rating === 'HOT' && '🔥'}{selectedDeal.rating === 'WARM' && '⚠️'}{selectedDeal.rating === 'COLD' && '❄️'} {selectedDeal.customer?.companyName || 'Unknown'}</h2><p className="text-sm text-slate-500 mt-1">Deal Details</p></div>
+              <div><h2 className="text-2xl font-bold text-slate-900">{selectedDeal.customer?.companyName || 'Unknown'}</h2><p className="text-sm text-slate-500 mt-1">Deal Details</p></div>
               <button onClick={() => setSelectedDeal(null)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button>
             </div>
             <div className="p-6 space-y-6">
@@ -257,7 +246,7 @@ export default function DealsPage() {
                 <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
                 <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
-                <MetricBox label="Rating" value={selectedDeal.rating} color={selectedDeal.rating === 'HOT' ? 'text-rose-600' : selectedDeal.rating === 'WARM' ? 'text-amber-600' : 'text-slate-600'} />
+                <MetricBox label="Stage" value={STAGE_LABELS[selectedDeal.stage]?.split(' ')[1] || 'Prospecting'} color="text-slate-700" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <DetailRow label="PO Number" value={selectedDeal.poNumber || 'Not set'} />
@@ -278,17 +267,6 @@ export default function DealsPage() {
         </div>
       )}
     </div>
-  );
-}
-
-function Token({ active, label, value, tone }: { active: boolean; label: string; value: number; tone?: string }) {
-  const activeCls = tone === 'rating' ? 'bg-rose-500 text-white border-rose-600' : 'bg-emerald-500 text-white border-emerald-600';
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${active ? activeCls : 'bg-white text-slate-400 border-slate-200'}`}>
-      <span>{active ? '✓' : '○'}</span>
-      <span>{label}</span>
-      <span className={active ? 'opacity-90' : 'opacity-50'}>+{value}%</span>
-    </span>
   );
 }
 
