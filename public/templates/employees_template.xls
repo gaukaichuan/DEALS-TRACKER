@@ -1,2 +1,23 @@
-Name,Department,Email,Mobile Phone,Address
-[SAMPLE - REPLACE] Jane Smith,[SAMPLE - REPLACE] Sales Department,[SAMPLE - REPLACE] jane@company.com,[SAMPLE - REPLACE] +60198765432,[SAMPLE - REPLACE] 456 Tech Avenue PJ
+<html>
+<head>
+<meta charset="UTF-8">
+</head>
+<body>
+<table border="1">
+<tr>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Name</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Department</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Email</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Mobile Phone</th>
+<th style="background-color:#f3f4f6; font-weight:bold; color:#1f2937;">Address</th>
+</tr>
+<tr>
+<td style="color:red; font-style:italic;">Jane Smith</td>
+<td style="color:red; font-style:italic;">Sales</td>
+<td style="color:red; font-style:italic;">jane@company.com</td>
+<td style="color:red; font-style:italic;">+60198765432</td>
+<td style="color:red; font-style:italic;">456 Tech Ave, PJ</td>
+</tr>
+</table>
+</body>
+</html>
