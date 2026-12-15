@@ -171,7 +171,7 @@ export default function Dashboard() {
                       <h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
                         🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span>
                       </h3>
-                      <p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent & >80% Probability.</p>
+                      <p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent &amp; &gt;80% Probability.</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p>
