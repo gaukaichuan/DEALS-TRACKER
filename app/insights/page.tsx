@@ -31,13 +31,17 @@ export default function InsightsPage() {
     WARM: { unweighted: 0, weighted: 0, count: 0 },
     COLD: { unweighted: 0, weighted: 0, count: 0 },
   };
+  
   deals.forEach(d => {
     const rev = Number(d.estimatedRevenue || 0);
     const prob = Number(d.probability || 0);
-    if (byRating[d.rating]) {
-      byRating[d.rating].unweighted += rev;
-      byRating[d.rating].weighted += rev * (prob / 100);
-      byRating[d.rating].count += 1;
+    // 👇 TypeScript fix: explicitly tell TS this is a valid key
+    const rating = d.rating as keyof typeof byRating; 
+    
+    if (byRating[rating]) {
+      byRating[rating].unweighted += rev;
+      byRating[rating].weighted += rev * (prob / 100);
+      byRating[rating].count += 1;
     }
   });
 
