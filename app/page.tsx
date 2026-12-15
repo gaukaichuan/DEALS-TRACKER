@@ -8,6 +8,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [recalcing, setRecalcing] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [error, setError] = useState('');
@@ -31,58 +32,56 @@ export default function Dashboard() {
 
   const handleSeed = async () => {
     if (!confirm('This will add sample data to your CRM. Continue?')) return;
-    setSeeding(true);
-    setError('');
+    setSeeding(true); setError('');
     try {
       const res = await fetch('/api/seed', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to seed');
       await new Promise(r => setTimeout(r, 1500));
       loadData();
-    } catch (err: any) {
-      setError('Failed to add sample data: ' + err.message);
-    }
+    } catch (err: any) { setError('Failed to add sample data: ' + err.message); }
     setSeeding(false);
   };
 
   const handleClear = async () => {
     if (!confirm('⚠️ WARNING: This will DELETE ALL data. This cannot be undone!\n\nAre you sure?')) return;
     if (!confirm('Really sure? All data will be permanently deleted!')) return;
-    
-    setClearing(true);
-    setError('');
+    setClearing(true); setError('');
     try {
       const res = await fetch('/api/clear', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to clear');
       await new Promise(r => setTimeout(r, 1500));
       loadData();
-    } catch (err: any) {
-      setError('Failed to clear data: ' + err.message);
-    }
+    } catch (err: any) { setError('Failed to clear data: ' + err.message); }
     setClearing(false);
+  };
+
+  const handleRecalc = async () => {
+    if (!confirm('Recalculate probability for ALL deals using the element checklist?')) return;
+    setRecalcing(true); setError('');
+    try {
+      const res = await fetch('/api/settings/apply', { method: 'POST' });
+      const r = await res.json();
+      if (r.success) { alert(`✅ Done! Updated ${r.updated} of ${r.total} deals.`); loadData(); }
+      else throw new Error(r.error || 'Failed');
+    } catch (err: any) { setError('Failed to recalculate: ' + err.message); }
+    setRecalcing(false);
   };
 
   const openDeals = deals.filter(d => !d.projectClosedDate);
   const totalRev = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const hotDeals = openDeals.filter(d => d.rating === 'HOT').length;
-  
   const lhf = openDeals.filter(d => d.rating === 'HOT' && d.quotationSent && Number(d.probability) > 80);
   const lhfTotal = lhf.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
-
   const isEmpty = deals.length === 0 && customers.length === 0;
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-screen bg-slate-50">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-    </div>
-  );
+  if (loading) return (<div className="flex items-center justify-center h-screen bg-slate-50"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>);
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
       <div className="max-w-7xl mx-auto space-y-8">
-        
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
@@ -98,30 +97,26 @@ export default function Dashboard() {
                 onClick={() => setShowMenu(!showMenu)} 
                 className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition shadow-sm text-xl"
                 title="More Options"
-              >
-                ⋮
-              </button>
-              
+              >⋮</button>
               {showMenu && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)}></div>
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-20 overflow-hidden">
+                  <div className="absolute right-0 mt-2 w-60 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-20 overflow-hidden">
                     <div className="px-4 py-2 border-b border-slate-100">
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Admin Tools</p>
                     </div>
-                    <button 
-                      onClick={() => { handleSeed(); setShowMenu(false); }}
-                      disabled={seeding}
-                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 disabled:opacity-50"
-                    >
+                    <button onClick={() => { handleRecalc(); setShowMenu(false); }} disabled={recalcing}
+                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 disabled:opacity-50">
+                      {recalcing ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-600"></div> : '🔄'}
+                      {recalcing ? 'Recalculating...' : 'Recalculate Probability'}
+                    </button>
+                    <button onClick={() => { handleSeed(); setShowMenu(false); }} disabled={seeding}
+                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 disabled:opacity-50">
                       {seeding ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-600"></div> : '⚡'}
                       {seeding ? 'Loading...' : 'Load Sample Data'}
                     </button>
-                    <button 
-                      onClick={() => { handleClear(); setShowMenu(false); }}
-                      disabled={clearing}
-                      className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 disabled:opacity-50"
-                    >
+                    <button onClick={() => { handleClear(); setShowMenu(false); }} disabled={clearing}
+                      className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 disabled:opacity-50">
                       {clearing ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-red-600"></div> : '🗑️'}
                       {clearing ? 'Clearing...' : 'Clear All Data'}
                     </button>
@@ -132,11 +127,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            <strong>Error:</strong> {error}
-          </div>
-        )}
+        {error && (<div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"><strong>Error:</strong> {error}</div>)}
 
         {isEmpty ? (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-lg p-12 text-center relative overflow-hidden">
@@ -150,7 +141,6 @@ export default function Dashboard() {
                 {seeding ? 'Loading sample data...' : 'Or click here to load sample data →'}
               </button>
             </p>
-            
             <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left max-w-4xl mx-auto">
               <StepCard num="1" title="Add Customers" desc="Build your client database." />
               <StepCard num="2" title="Create Deals" desc="Track opportunities with smart probability." />
@@ -165,43 +155,23 @@ export default function Dashboard() {
               <StatCard title="Hot Deals" value={hotDeals.toString()} sub="High priority" icon="🔥" color="bg-rose-50 text-rose-600" />
               <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-violet-50 text-violet-600" />
             </div>
-
             {lhf.length > 0 ? (
               <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
                 <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
                   <div className="flex justify-between items-center">
-                    <div>
-                      <h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
-                        🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span>
-                      </h3>
-                      <p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent &amp; &gt;80% Probability.</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p>
-                      <p className="text-2xl font-bold text-emerald-900">{fmt(lhfTotal)}</p>
-                    </div>
+                    <div><h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">🎯 Ready to Close <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Low Hanging Fruit</span></h3><p className="text-sm text-emerald-700 mt-1">HOT deals with Quotation Sent &amp; &gt;80% Probability.</p></div>
+                    <div className="text-right"><p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p><p className="text-2xl font-bold text-emerald-900">{fmt(lhfTotal)}</p></div>
                   </div>
                 </div>
                 <div className="divide-y divide-slate-100">
                   {lhf.map(deal => (
                     <div key={deal.id} className="p-4 flex justify-between items-center hover:bg-slate-50 transition">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-sm">
-                          {(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-slate-900">{deal.customer?.companyName}</h4>
-                          <p className="text-xs text-slate-500">{deal.description || 'No description'}</p>
-                        </div>
+                        <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-sm">{(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}</div>
+                        <div><h4 className="font-semibold text-slate-900">{deal.customer?.companyName}</h4><p className="text-xs text-slate-500">{deal.description || 'No description'}</p></div>
                       </div>
                       <div className="flex items-center gap-6">
-                        <div className="text-right">
-                          <p className="font-bold text-slate-900">{fmt(Number(deal.estimatedRevenue))}</p>
-                          <div className="flex items-center justify-end gap-2">
-                            <div className="w-12 bg-slate-200 rounded-full h-1.5"><div className="bg-emerald-500 h-1.5 rounded-full" style={{width: `${deal.probability}%`}}></div></div>
-                            <span className="text-xs font-bold text-emerald-700">{deal.probability}%</span>
-                          </div>
-                        </div>
+                        <div className="text-right"><p className="font-bold text-slate-900">{fmt(Number(deal.estimatedRevenue))}</p><div className="flex items-center justify-end gap-2"><div className="w-12 bg-slate-200 rounded-full h-1.5"><div className="bg-emerald-500 h-1.5 rounded-full" style={{width: `${deal.probability}%`}}></div></div><span className="text-xs font-bold text-emerald-700">{deal.probability}%</span></div></div>
                         <Link href="/deals" className="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-100">View →</Link>
                       </div>
                     </div>
@@ -222,26 +192,15 @@ export default function Dashboard() {
       {showGuide && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-slate-200 p-5 flex justify-between items-center">
-              <h2 className="text-xl font-bold text-slate-900">📘 Calculation Formulas</h2>
-              <button onClick={() => setShowGuide(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button>
-            </div>
+            <div className="sticky top-0 bg-white border-b border-slate-200 p-5 flex justify-between items-center"><h2 className="text-xl font-bold text-slate-900">📘 Calculation Formulas</h2><button onClick={() => setShowGuide(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button></div>
             <div className="p-6 space-y-6">
-              <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Element-Based Probability</h3>
-                <p className="text-xs text-slate-600 mb-3">Probability is automatically calculated by adding up completed sales elements. Max cap is 95%.</p>
+              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Element-Based Probability</h3><p className="text-xs text-slate-600 mb-3">Probability is automatically calculated by adding up completed sales elements. Max cap is 95%.</p>
                 <div className="space-y-2">
-                  <FormulaRow method="Base: COLD" formula="+10%" />
-                  <FormulaRow method="Base: WARM" formula="+30%" />
-                  <FormulaRow method="Base: HOT" formula="+50%" />
-                  <FormulaRow method="Contacted" formula="+10%" />
-                  <FormulaRow method="Quotation Sent" formula="+10%" />
-                  <FormulaRow method="Has PO Number" formula="+15%" />
-                  <FormulaRow method="Has Attachment" formula="+10%" />
+                  <FormulaRow method="Base: COLD" formula="+10%" /><FormulaRow method="Base: WARM" formula="+30%" /><FormulaRow method="Base: HOT" formula="+50%" />
+                  <FormulaRow method="Contacted" formula="+10%" /><FormulaRow method="Quotation Sent" formula="+10%" /><FormulaRow method="Has PO Number" formula="+15%" /><FormulaRow method="Has Attachment" formula="+10%" />
                 </div>
               </section>
-              <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">💰 Revenue & Ratio</h3>
+              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">💰 Revenue & Ratio</h3>
                 <div className="space-y-3">
                   <CalcBox label="Weighted Revenue" formula="Estimated Revenue × (Probability ÷ 100)" example="RM 50,000 × 80% = RM 40,000" />
                   <CalcBox label="Weighted Forecast" formula="Sum of all Weighted Revenues (open deals)" example="RM 40,000 + RM 15,000 = RM 55,000" />
@@ -249,14 +208,9 @@ export default function Dashboard() {
                   <CalcBox label="Avg Probability" formula="Sum of Probabilities ÷ Number of Deals" example="(80 + 50 + 20) ÷ 3 = 50%" />
                 </div>
               </section>
-              <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">⏱️ Duration</h3>
-                <CalcBox label="Deal Duration" formula="Deal Closed Date − Opened Date (days)" example="2024-03-15 − 2024-01-01 = 74 days (or 'Ongoing' if no close date)" />
-              </section>
+              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">⏱️ Duration</h3><CalcBox label="Deal Duration" formula="Deal Closed Date − Opened Date (days)" example="2024-03-15 − 2024-01-01 = 74 days (or 'Ongoing' if no close date)" /></section>
             </div>
-            <div className="sticky bottom-0 bg-white border-t border-slate-200 p-5 flex justify-end">
-              <button onClick={() => setShowGuide(false)} className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Close</button>
-            </div>
+            <div className="sticky bottom-0 bg-white border-t border-slate-200 p-5 flex justify-end"><button onClick={() => setShowGuide(false)} className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Close</button></div>
           </div>
         </div>
       )}
@@ -265,45 +219,14 @@ export default function Dashboard() {
 }
 
 function StatCard({ title, value, sub, icon, color }: any) {
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all duration-200 group">
-      <div className="flex items-center justify-between mb-4">
-        <span className={`w-10 h-10 rounded-lg ${color} flex items-center justify-center text-xl group-hover:scale-110 transition-transform`}>{icon}</span>
-      </div>
-      <h3 className="text-sm font-medium text-slate-500">{title}</h3>
-      <p className="text-2xl font-bold text-slate-900 mt-1">{value}</p>
-      <p className="text-xs text-slate-400 mt-1">{sub}</p>
-    </div>
-  );
+  return (<div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all duration-200 group"><div className="flex items-center justify-between mb-4"><span className={`w-10 h-10 rounded-lg ${color} flex items-center justify-center text-xl group-hover:scale-110 transition-transform`}>{icon}</span></div><h3 className="text-sm font-medium text-slate-500">{title}</h3><p className="text-2xl font-bold text-slate-900 mt-1">{value}</p><p className="text-xs text-slate-400 mt-1">{sub}</p></div>);
 }
-
 function StepCard({ num, title, desc }: any) {
-  return (
-    <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 flex gap-4 items-start">
-      <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{num}</div>
-      <div>
-        <h4 className="font-semibold text-slate-900 text-sm">{title}</h4>
-        <p className="text-xs text-slate-500 mt-1">{desc}</p>
-      </div>
-    </div>
-  );
+  return (<div className="bg-slate-50 rounded-xl p-4 border border-slate-100 flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{num}</div><div><h4 className="font-semibold text-slate-900 text-sm">{title}</h4><p className="text-xs text-slate-500 mt-1">{desc}</p></div></div>);
 }
-
 function FormulaRow({ method, formula }: any) {
-  return (
-    <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-      <div className="font-semibold text-slate-900 text-sm min-w-[110px]">{method}</div>
-      <div className="font-mono text-xs text-slate-700">{formula}</div>
-    </div>
-  );
+  return (<div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200"><div className="font-semibold text-slate-900 text-sm min-w-[110px]">{method}</div><div className="font-mono text-xs text-slate-700">{formula}</div></div>);
 }
-
 function CalcBox({ label, formula, example }: any) {
-  return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4">
-      <div className="font-semibold text-slate-900 text-sm mb-2">{label}</div>
-      <div className="font-mono text-xs text-slate-700 bg-slate-50 px-3 py-2 rounded border border-slate-200 mb-2">{formula}</div>
-      <div className="text-xs text-slate-500 font-mono">💡 {example}</div>
-    </div>
-  );
+  return (<div className="bg-white border border-slate-200 rounded-lg p-4"><div className="font-semibold text-slate-900 text-sm mb-2">{label}</div><div className="font-mono text-xs text-slate-700 bg-slate-50 px-3 py-2 rounded border border-slate-200 mb-2">{formula}</div><div className="text-xs text-slate-500 font-mono">💡 {example}</div></div>);
 }
