@@ -18,7 +18,7 @@ export default function InsightsPage() {
   }, []);
 
   // Helper to format currency
-  const formatMoney = (amount: number) => '$' + Math.round(amount).toLocaleString();
+  const formatMoney = (amount: number) => 'RM ' + Math.round(amount).toLocaleString();
 
   // Calculate totals
   const totalUnweighted = deals.reduce((sum, d) => sum + Number(d.estimatedRevenue || 0), 0);
