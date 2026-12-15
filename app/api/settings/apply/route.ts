@@ -4,21 +4,16 @@ const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
-// ---- Element-Based Probability Formula ----
-function calcElementProb(d: any): number {
-  let p = 0;
-  // Base Rating
-  if (d.rating === 'HOT') p += 50;
-  else if (d.rating === 'WARM') p += 30;
-  else p += 10; // COLD
-
-  // Checklist Elements
-  if (d.contacted) p += 10;
-  if (d.quotationSent) p += 10;
-  if (d.poNumber && String(d.poNumber).trim() !== '') p += 15;
-  if (d.attachmentName && String(d.attachmentName).trim() !== '') p += 10;
-
-  return Math.min(95, p); // Cap at 95%
+function getProbFromStage(stage: string, hasClosedDate: boolean): number {
+  if (hasClosedDate) return 100;
+  switch (stage) {
+    case 'QUALIFIED': return 30;
+    case 'PROPOSAL': return 60;
+    case 'NEGOTIATION': return 85;
+    case 'CLOSED_WON': return 100;
+    case 'PROSPECTING':
+    default: return 10;
+  }
 }
 
 export async function POST() {
@@ -26,7 +21,7 @@ export async function POST() {
     const deals = await prisma.deal.findMany();
     let updated = 0;
     for (const d of deals) {
-      const p = calcElementProb(d);
+      const p = getProbFromStage(d.stage, !!d.projectClosedDate);
       if (p !== d.probability) {
         await prisma.deal.update({ where: { id: d.id }, data: { probability: p } });
         updated++;
