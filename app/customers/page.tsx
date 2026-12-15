@@ -30,9 +30,13 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div><h1 className="text-2xl font-bold text-slate-900">Customers</h1><p className="text-slate-500 text-sm mt-1">Manage your client database.</p></div>
-        <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+          <p className="text-slate-500 text-sm mt-1">Manage your client database.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href="/templates/customers_template.csv" download className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition flex items-center gap-2">📄 Template</a>
           <a href="/api/customers/export" download="customers.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
           <button onClick={() => setShowForm(!showForm)} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New</button>
@@ -52,9 +56,25 @@ export default function CustomersPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <table className="min-w-full divide-y divide-slate-100">
-          <thead className="bg-slate-50"><tr><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Company</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">PIC</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th><th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Email</th></tr></thead>
+          <thead className="bg-slate-50">
+            <tr>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">PIC</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Address</th>
+            </tr>
+          </thead>
           <tbody className="bg-white divide-y divide-slate-100">
-            {customers.map(c => (<tr key={c.id} className="hover:bg-slate-50"><td className="px-6 py-4 text-sm font-medium text-slate-900">{c.companyName}</td><td className="px-6 py-4 text-sm text-slate-600">{c.pic}</td><td className="px-6 py-4 text-sm text-slate-600">{c.businessPhone}</td><td className="px-6 py-4 text-sm text-blue-600">{c.email}</td></tr>))}
+            {customers.map(c => (
+              <tr key={c.id} className="hover:bg-slate-50">
+                <td className="px-6 py-4 text-sm font-medium text-slate-900">{c.companyName}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{c.pic}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{c.businessPhone}</td>
+                <td className="px-6 py-4 text-sm text-blue-600">{c.email}</td>
+                <td className="px-6 py-4 text-sm text-slate-600">{c.address}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
