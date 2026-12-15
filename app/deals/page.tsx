@@ -7,6 +7,8 @@ export default function DealsPage() {
   const [showForm, setShowForm] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [calcMethod, setCalcMethod] = useState('BLENDED');
+  const [selectedDeal, setSelectedDeal] = useState<any>(null);
+  const [editingDeal, setEditingDeal] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '',
@@ -83,6 +85,15 @@ export default function DealsPage() {
       setFormData({ customerId: '', openDate: '', projectStartDate: '', projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, rating: 'WARM', description: '', poNumber: '', attachmentName: '', attachmentData: '' });
       setCalcMethod('BLENDED');
     } else { alert('Failed to save deal.'); }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this deal?')) return;
+    const res = await fetch(`/api/deals/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setDeals(deals.filter(d => d.id !== id));
+      setSelectedDeal(null);
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -169,9 +180,7 @@ export default function DealsPage() {
           </h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                ⚡ Probability Calculation Method
-              </label>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">⚡ Probability Calculation Method</label>
               <div className="flex flex-wrap gap-2 mt-2">
                 {[
                   { id: 'BLENDED', label: '⚡ Smart (Blended)' },
@@ -217,9 +226,7 @@ export default function DealsPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Probability (%) {calcMethod !== 'MANUAL' && <span className="text-blue-600 normal-case">🔒 auto</span>}
-              </label>
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Probability (%) {calcMethod !== 'MANUAL' && <span className="text-blue-600 normal-case">🔒 auto</span>}</label>
               <input type="number" min="0" max="100" required readOnly={calcMethod !== 'MANUAL'} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${calcMethod !== 'MANUAL' ? 'bg-slate-100 font-bold' : ''}`} value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})} />
             </div>
             <div className="space-y-1.5">
@@ -272,7 +279,7 @@ export default function DealsPage() {
                 deals.map((deal) => {
                   const weightedRev = (Number(deal.probability || 0) / 100) * Number(deal.estimatedRevenue || 0);
                   return (
-                    <tr key={deal.id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={deal.id} className="hover:bg-blue-50 transition-colors cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>
                         {deal.description && <div className="text-xs text-slate-500 mt-0.5 truncate max-w-[200px]">{deal.description}</div>}
@@ -298,7 +305,7 @@ export default function DealsPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {deal.attachmentName ? (
-                          <a href={deal.attachmentData} download={deal.attachmentName} className="text-blue-600 hover:underline flex items-center gap-1">📎 {deal.attachmentName.length > 15 ? deal.attachmentName.substring(0, 15) + '...' : deal.attachmentName}</a>
+                          <a href={deal.attachmentData} download={deal.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline flex items-center gap-1">📎 {deal.attachmentName.length > 15 ? deal.attachmentName.substring(0, 15) + '...' : deal.attachmentName}</a>
                         ) : <span className="text-slate-400">-</span>}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -314,6 +321,95 @@ export default function DealsPage() {
           </table>
         </div>
       </div>
+
+      {/* 📋 DEAL DETAIL MODAL */}
+      {selectedDeal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full my-8">
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex justify-between items-start">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                  {selectedDeal.rating === 'HOT' && '🔥'}
+                  {selectedDeal.rating === 'WARM' && '⚠️'}
+                  {selectedDeal.rating === 'COLD' && '❄️'}
+                  {selectedDeal.customer?.companyName || 'Unknown'}
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">Deal Details</p>
+              </div>
+              <button onClick={() => setSelectedDeal(null)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">✕</button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-6 space-y-6">
+              {/* Key Metrics */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
+                <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
+                <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
+                <MetricBox label="Rating" value={selectedDeal.rating} color={selectedDeal.rating === 'HOT' ? 'text-rose-600' : selectedDeal.rating === 'WARM' ? 'text-amber-600' : 'text-slate-600'} />
+              </div>
+
+              {/* Details Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <DetailRow label="PO Number" value={selectedDeal.poNumber || 'Not set'} />
+                <DetailRow label="Quotation" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
+                <DetailRow label="Open Date" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
+                <DetailRow label="Project Start" value={new Date(selectedDeal.projectStartDate).toLocaleDateString()} />
+                <DetailRow label="Project Closed" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Ongoing'} />
+                <DetailRow label="Duration" value={calculateDuration(selectedDeal.projectStartDate, selectedDeal.projectClosedDate)} />
+              </div>
+
+              {/* Description */}
+              {selectedDeal.description && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Description</h4>
+                  <p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedDeal.description}</p>
+                </div>
+              )}
+
+              {/* Attachment */}
+              {selectedDeal.attachmentName && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Attachment</h4>
+                  <a href={selectedDeal.attachmentData} download={selectedDeal.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition">
+                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-blue-900">{selectedDeal.attachmentName}</p>
+                      <p className="text-xs text-blue-600">Click to download</p>
+                    </div>
+                    <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Download</button>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="sticky bottom-0 bg-white border-t border-slate-200 p-6 flex justify-between">
+              <button onClick={() => { handleDelete(selectedDeal.id); }} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition">🗑️ Delete Deal</button>
+              <button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MetricBox({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
+      <p className="text-xs text-slate-500 font-semibold uppercase">{label}</p>
+      <p className={`text-lg font-bold ${color} mt-1`}>{value}</p>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between items-center py-2 border-b border-slate-100">
+      <span className="text-xs font-semibold text-slate-500 uppercase">{label}</span>
+      <span className="text-sm font-medium text-slate-900">{value}</span>
     </div>
   );
 }
