@@ -12,7 +12,7 @@ export default function DealsPage() {
   const todayStr = new Date().toISOString().split('T')[0];
 
   const [formData, setFormData] = useState({
-    customerId: '', openDate: todayStr, projectStartDate: todayStr, projectClosedDate: '',
+    customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
     probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentName: '', attachmentData: ''
@@ -73,7 +73,7 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: todayStr, projectStartDate: todayStr, projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false, agent: '', partner: '', description: '', quotationNo: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false, agent: '', partner: '', description: '', quotationNo: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
@@ -96,7 +96,7 @@ export default function DealsPage() {
   };
 
   const calculateDuration = (start: string, end: string | null) => {
-    if (!end) return 'Ongoing';
+    if (!start || !end) return 'Ongoing';
     return `${Math.abs(Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / 86400000))} days`;
   };
 
@@ -131,15 +131,11 @@ export default function DealsPage() {
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-            {/* 📅 Dates & Mutation Info Row */}
+            {/* 📅 Dates Row — Opened Date removed, Project Start is manual */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase">Opened Date</label>
-                  <input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date</label>
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date *</label>
                   <input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
                 </div>
                 <div className="space-y-1.5">
@@ -153,9 +149,8 @@ export default function DealsPage() {
                   </div>
                 </div>
               </div>
-              {/* Open Date + Last Mutation Date (small, side-by-side) */}
+              {/* Last Mutation info only */}
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
-                <span>📅 Opened: <strong className="text-slate-700">{formData.openDate || '-'}</strong></span>
                 <span>🕐 Last Mutation: <strong className="text-slate-700">{editingId ? 'Auto-updates on save' : 'Will be set on save'}</strong></span>
               </div>
             </div>
@@ -218,7 +213,7 @@ export default function DealsPage() {
                     <tr key={deal.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium">{deal.quotationNo || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(deal.projectStartDate, deal.projectClosedDate)}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(toDateInput(deal.projectStartDate), toDateInput(deal.projectClosedDate))}</td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
@@ -246,7 +241,7 @@ export default function DealsPage() {
                 <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
                 <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
-                <MetricBox label="Duration" value={calculateDuration(selectedDeal.projectStartDate, selectedDeal.projectClosedDate)} color="text-slate-700" />
+                <MetricBox label="Duration" value={calculateDuration(toDateInput(selectedDeal.projectStartDate), toDateInput(selectedDeal.projectClosedDate))} color="text-slate-700" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <DetailRow label="Quotation No" value={selectedDeal.quotationNo || 'Not set'} />
