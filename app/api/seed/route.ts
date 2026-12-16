@@ -18,6 +18,7 @@ export async function POST() {
     const demoFile = 'data:text/plain;base64,UkVQTEFDRSBUSElTIFdJVEggWU9VUiBSRUFMIEZJTEUu';
     const today = new Date();
 
+    // Deals (using quotationNo, tender, agent, partner, lastMutationDate)
     await prisma.deal.createMany({ data: [
       { customerId: c1.id, quotationNo: 'QT-2026-001', openDate: new Date('2026-09-01'), projectStartDate: new Date('2026-09-01'), projectClosedDate: new Date('2026-11-01'), lastMutationDate: new Date('2026-11-01'), probability: 90, estimatedRevenue: 50000, quotationSent: true, contacted: true, tender: true, agent: 'Agent A', partner: 'Partner X', description: 'Enterprise license upgrade - OVERDUE' },
       { customerId: c3.id, quotationNo: 'QT-2026-002', openDate: new Date('2026-08-15'), projectStartDate: new Date('2026-08-15'), projectClosedDate: new Date('2026-10-20'), lastMutationDate: new Date('2026-10-20'), probability: 40, estimatedRevenue: 120000, quotationSent: false, contacted: true, tender: false, agent: null, partner: null, description: 'Cloud migration - OVERDUE' },
@@ -30,7 +31,14 @@ export async function POST() {
       { customerId: c5.id, quotationNo: 'QT-2026-009', openDate: today, projectStartDate: today, projectClosedDate: null, lastMutationDate: today, probability: 50, estimatedRevenue: 62000, quotationSent: true, contacted: true, tender: false, agent: null, partner: null, description: 'Website redesign project' },
     ]});
 
-    return NextResponse.json({ success: true, message: 'Sample data loaded!' });
+    // Orders
+    await prisma.order.createMany({ data: [
+      { customerId: c1.id, orderNumber: 'ORD-2024-001', openDate: new Date('2024-01-15'), closedDate: new Date('2024-03-15'), probability: 100, totalValue: 50000, description: 'Enterprise license - confirmed order', attachmentName: 'order-contract.pdf', attachmentData: demoFile },
+      { customerId: c2.id, orderNumber: 'ORD-2024-002', openDate: new Date('2024-02-01'), closedDate: null, probability: 100, totalValue: 35000, description: 'Annual maintenance - ongoing order' },
+      { customerId: c3.id, orderNumber: 'ORD-2024-003', openDate: new Date('2024-03-10'), closedDate: new Date('2024-06-20'), probability: 100, totalValue: 120000, description: 'Cloud migration project - completed' },
+    ]});
+
+    return NextResponse.json({ success: true, message: 'Sample data loaded with all forecast types!' });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
