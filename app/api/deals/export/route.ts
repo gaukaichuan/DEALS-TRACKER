@@ -6,14 +6,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const deals = await prisma.deal.findMany({ include: { customer: true }, orderBy: { createdAt: 'desc' } });
-  const headers = ['Customer', 'Quotation No', 'Open Date', 'Project Start Date', 'Deal Closed Date', 'Last Mutation Date', 'Probability', 'Estimated Revenue', 'Quotation Sent', 'Tender', 'Agent', 'Partner', 'Description', 'Attachment Name'];
+  const headers = ['Customer', 'Quotation No', 'Status', 'Reason', 'Improvement', 'Open Date', 'Project Start Date', 'Deal Closed Date', 'Probability', 'Estimated Revenue', 'Quotation Sent', 'Tender', 'Agent', 'Partner', 'Description', 'Attachment Path'];
   const rows = deals.map(d => [
     d.customer?.companyName || '',
     d.quotationNo || '',
+    d.status,
+    d.reason || '',
+    d.improvement || '',
     d.openDate.toISOString().split('T')[0],
     d.projectStartDate.toISOString().split('T')[0],
     d.projectClosedDate ? d.projectClosedDate.toISOString().split('T')[0] : '',
-    d.lastMutationDate ? d.lastMutationDate.toISOString().split('T')[0] : '',
     d.probability,
     d.estimatedRevenue,
     d.quotationSent ? 'Yes' : 'No',
@@ -21,7 +23,7 @@ export async function GET() {
     d.agent || '',
     d.partner || '',
     d.description,
-    d.attachmentName || ''
+    d.attachmentPath || ''
   ]);
   const csv = [headers.join(','), ...rows.map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))].join('\n');
   return new NextResponse(csv, { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename=deals.csv' } });
