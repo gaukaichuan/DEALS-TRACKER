@@ -1,223 +1,210 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 
-export default function Dashboard() {
+export default function InsightsPage() {
   const [deals, setDeals] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [seeding, setSeeding] = useState(false);
-  const [clearing, setClearing] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
-  const [error, setError] = useState('');
 
-  const loadData = () => {
-    Promise.all([
-      fetch('/api/deals').then(res => res.json()),
-      fetch('/api/customers').then(res => res.json())
-    ]).then(([d, c]) => {
-      setDeals(Array.isArray(d) ? d : []);
-      setCustomers(Array.isArray(c) ? c : []);
-      setLoading(false);
-    }).catch(err => {
-      console.error('Load error:', err);
-      setError('Failed to load data');
-      setLoading(false);
-    });
-  };
+  useEffect(() => {
+    fetch('/api/deals')
+      .then(res => res.json())
+      .then(data => {
+        setDeals(Array.isArray(data) ? data : []);
+        setLoading(false);
+      })
+      .catch(err => { console.error(err); setLoading(false); });
+  }, []);
 
-  useEffect(() => { loadData(); }, []);
-
-  const handleSeed = async () => {
-    if (!confirm('This will add sample data to your CRM. Continue?')) return;
-    setSeeding(true); setError('');
-    try {
-      const res = await fetch('/api/seed', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to seed');
-      await new Promise(r => setTimeout(r, 1500));
-      loadData();
-    } catch (err: any) { setError('Failed to add sample data: ' + err.message); }
-    setSeeding(false);
-  };
-
-  const handleClear = async () => {
-    if (!confirm('⚠️ WARNING: This will DELETE ALL data. This cannot be undone!\n\nAre you sure?')) return;
-    if (!confirm('Really sure? All data will be permanently deleted!')) return;
-    setClearing(true); setError('');
-    try {
-      const res = await fetch('/api/clear', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to clear');
-      await new Promise(r => setTimeout(r, 1500));
-      loadData();
-    } catch (err: any) { setError('Failed to clear data: ' + err.message); }
-    setClearing(false);
-  };
-
-  // Derived Stats
-  const openDeals = deals.filter(d => !d.projectClosedDate);
-  const totalRev = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
-  
-  // High Probability Deals (80% or more + Quotation Sent)
-  const highProbDeals = openDeals.filter(d => d.probability >= 80 && d.quotationSent);
-  const highProbTotal = highProbDeals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
-  
   const fmt = (n: number) => 'RM ' + Math.round(n).toLocaleString();
-  const isEmpty = deals.length === 0 && customers.length === 0;
 
-  if (loading) return (<div className="flex items-center justify-center h-screen bg-slate-50"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>);
+  // Open deals = deals without a closed date
+  const openDeals = deals.filter(d => !d.projectClosedDate);
+  
+  // All deals for pipeline calculations
+  const allDealsForPipeline = deals.filter(d => {
+    if (!d.projectClosedDate) return true;
+    const closed = new Date(d.projectClosedDate);
+    const today = new Date(); today.setHours(0,0,0,0);
+    return closed >= today;
+  });
 
-  return (
-    <div className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-            <p className="text-slate-500 mt-1">Welcome back! Here is your business at a glance.</p>
-          </div>
-          <div className="flex gap-3 items-center">
-            <Link href="/customers" className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition shadow-sm">+ Customer</Link>
-            <Link href="/deals" className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition shadow-sm shadow-blue-200">+ Deal</Link>
-            <button onClick={() => setShowGuide(true)} className="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition shadow-sm shadow-violet-200">📘 Formulas</button>
-            
-            <div className="relative">
-              <button 
-                onClick={() => setShowMenu(!showMenu)} 
-                className="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition shadow-sm text-xl"
-                title="More Options"
-              >⋮</button>
-              {showMenu && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)}></div>
-                  <div className="absolute right-0 mt-2 w-60 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-20 overflow-hidden">
-                    <div className="px-4 py-2 border-b border-slate-100">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Admin Tools</p>
-                    </div>
-                    <button onClick={() => { handleSeed(); setShowMenu(false); }} disabled={seeding}
-                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2 disabled:opacity-50">
-                      {seeding ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-slate-600"></div> : '⚡'}
-                      {seeding ? 'Loading...' : 'Load Sample Data'}
-                    </button>
-                    <button onClick={() => { handleClear(); setShowMenu(false); }} disabled={clearing}
-                      className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 disabled:opacity-50">
-                      {clearing ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-red-600"></div> : '🗑️'}
-                      {clearing ? 'Clearing...' : 'Clear All Data'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+  const totalPipeline = allDealsForPipeline.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+  const weightedForecast = allDealsForPipeline.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+  const avgProb = allDealsForPipeline.length > 0 ? Math.round(allDealsForPipeline.reduce((s, d) => s + Number(d.probability || 0), 0) / allDealsForPipeline.length) : 0;
 
-        {error && (<div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"><strong>Error:</strong> {error}</div>)}
+  // Forecast by Probability Range (replaces old Rating system)
+  const probGroups = [
+    { label: 'High (80-100%)', min: 80, max: 100, color: 'emerald' },
+    { label: 'Medium (40-79%)', min: 40, max: 79, color: 'amber' },
+    { label: 'Low (0-39%)', min: 0, max: 39, color: 'slate' },
+  ].map(g => {
+    const group = allDealsForPipeline.filter(d => {
+      const p = Number(d.probability || 0);
+      return p >= g.min && p <= g.max;
+    });
+    const unweighted = group.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+    const weighted = group.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+    const ratio = unweighted > 0 ? (weighted / unweighted) * 100 : 0;
+    return { ...g, count: group.length, unweighted, weighted, ratio };
+  });
 
-        {isEmpty ? (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-lg p-12 text-center relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
-            <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl animate-bounce">🚀</div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-3">Your CRM is ready for liftoff!</h2>
-            <p className="text-slate-500 max-w-lg mx-auto mb-8">
-              Start building your pipeline by adding your first customer, or use the menu above to explore.
-              <br/>
-              <button onClick={handleSeed} disabled={seeding} className="text-blue-600 hover:underline font-medium mt-2 disabled:opacity-50">
-                {seeding ? 'Loading sample data...' : 'Or click here to load sample data →'}
-              </button>
-            </p>
-            <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 text-left max-w-4xl mx-auto">
-              <StepCard num="1" title="Add Customers" desc="Build your client database." />
-              <StepCard num="2" title="Create Deals" desc="Track opportunities with manual probability." />
-              <StepCard num="3" title="View Insights" desc="Forecast revenue and analyze your pipeline." />
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <StatCard title="Total Deals" value={deals.length.toString()} sub={`${openDeals.length} active`} icon="💼" color="bg-blue-50 text-blue-600" />
-              <StatCard title="Est. Revenue" value={fmt(totalRev)} sub="Unweighted total" icon="💰" color="bg-emerald-50 text-emerald-600" />
-              <StatCard title="High Probability" value={highProbDeals.length.toString()} sub="≥80% & Quotation Sent" icon="🎯" color="bg-violet-50 text-violet-600" />
-              <StatCard title="Customers" value={customers.length.toString()} sub="Active accounts" icon="🏢" color="bg-rose-50 text-rose-600" />
-            </div>
-            
-            {highProbDeals.length > 0 ? (
-              <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
-                <div className="bg-emerald-50/50 border-b border-emerald-100 p-6">
-                  <div className="flex justify-between items-center">
-                    <div><h3 className="text-xl font-bold text-emerald-900 flex items-center gap-2">🎯 High Probability Deals <span className="text-xs font-normal text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Ready to Close</span></h3><p className="text-sm text-emerald-700 mt-1">Deals with ≥80% probability and Quotation Sent.</p></div>
-                    <div className="text-right"><p className="text-xs font-semibold text-emerald-600 uppercase">Potential</p><p className="text-2xl font-bold text-emerald-900">{fmt(highProbTotal)}</p></div>
-                  </div>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {highProbDeals.map(deal => (
-                    <div key={deal.id} className="p-4 flex justify-between items-center hover:bg-slate-50 transition">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center font-bold text-sm">{(deal.customer?.companyName || 'U').substring(0, 2).toUpperCase()}</div>
-                        <div><h4 className="font-semibold text-slate-900">{deal.customer?.companyName}</h4><p className="text-xs text-slate-500">{deal.description || 'No description'}</p></div>
-                      </div>
-                      <div className="flex items-center gap-6">
-                        <div className="text-right"><p className="font-bold text-slate-900">{fmt(Number(deal.estimatedRevenue))}</p><div className="flex items-center justify-end gap-2"><div className="w-12 bg-slate-200 rounded-full h-1.5"><div className="bg-emerald-500 h-1.5 rounded-full" style={{width: `${deal.probability}%`}}></div></div><span className="text-xs font-bold text-emerald-700">{deal.probability}%</span></div></div>
-                        <Link href="/deals" className="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-100">View →</Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="bg-gradient-to-r from-blue-500 to-violet-600 rounded-2xl p-8 text-white shadow-lg">
-                <h3 className="text-xl font-bold mb-2">No High Probability deals right now.</h3>
-                <p className="text-blue-100 mb-6">Focus on moving your deals to 80%+ probability and sending those quotations!</p>
-                <Link href="/deals" className="inline-block px-6 py-2 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition">Go to Deals →</Link>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+  // Forecast by Timeframe
+  const today = new Date(); today.setHours(0,0,0,0);
+  const in30 = new Date(today); in30.setDate(today.getDate() + 30);
+  const in90 = new Date(today); in90.setDate(today.getDate() + 90);
 
-      {showGuide && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-slate-200 p-5 flex justify-between items-center"><h2 className="text-xl font-bold text-slate-900">📘 Calculation Formulas</h2><button onClick={() => setShowGuide(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button></div>
-            <div className="p-6 space-y-6">
-              <section>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">🎯 Probability (Manual)</h3>
-                <p className="text-xs text-slate-600 mb-3">Probability is manually set for each deal (0-100%). Use your judgment based on deal progress, customer engagement, and likelihood to close.</p>
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <p className="text-xs font-semibold text-blue-900 mb-2">💡 Quick Reference:</p>
-                  <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
-                    <li><strong>0-20%</strong> — Early stage, just exploring</li>
-                    <li><strong>30-50%</strong> — Interested, evaluating options</li>
-                    <li><strong>60-80%</strong> — Proposal sent, serious discussions</li>
-                    <li><strong>85-95%</strong> — Negotiating, almost closed</li>
-                    <li><strong>100%</strong> — Deal signed (set Closed Date)</li>
-                  </ul>
-                </div>
-              </section>
-              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">💰 Revenue & Ratio</h3>
-                <div className="space-y-3">
-                  <CalcBox label="Weighted Revenue" formula="Estimated Revenue × (Probability ÷ 100)" example="RM 50,000 × 80% = RM 40,000" />
-                  <CalcBox label="Weighted Forecast" formula="Sum of all Weighted Revenues (open deals)" example="RM 40,000 + RM 15,000 = RM 55,000" />
-                  <CalcBox label="Weighted Ratio" formula="(Total Weighted ÷ Total Unweighted) × 100" example="(RM 55,000 ÷ RM 80,000) × 100 = 68.75%" />
-                  <CalcBox label="Avg Probability" formula="Sum of Probabilities ÷ Number of Deals" example="(80 + 50 + 20) ÷ 3 = 50%" />
-                </div>
-              </section>
-              <section><h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">⏱️ Duration</h3><CalcBox label="Deal Duration" formula="Deal Closed Date − Opened Date (days)" example="2024-03-15 − 2024-01-01 = 74 days (or 'Ongoing' if no close date)" /></section>
-            </div>
-            <div className="sticky bottom-0 bg-white border-t border-slate-200 p-5 flex justify-end"><button onClick={() => setShowGuide(false)} className="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">Close</button></div>
-          </div>
-        </div>
-      )}
+  const timeframeGroups = [
+    {
+      label: 'Overdue', icon: '🔴',
+      deals: allDealsForPipeline.filter(d => d.projectClosedDate && new Date(d.projectClosedDate) < today),
+    },
+    {
+      label: 'Next 30 Days', icon: '⏳',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return false;
+        const cd = new Date(d.projectClosedDate);
+        return cd >= today && cd <= in30;
+      }),
+    },
+    {
+      label: 'Next 90 Days', icon: '🗓️',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return false;
+        const cd = new Date(d.projectClosedDate);
+        return cd > in30 && cd <= in90;
+      }),
+    },
+    {
+      label: 'Future (>90 Days)', icon: '🔭',
+      deals: allDealsForPipeline.filter(d => {
+        if (!d.projectClosedDate) return true;
+        return new Date(d.projectClosedDate) > in90;
+      }),
+    },
+  ].map(g => {
+    const unweighted = g.deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+    const weighted = g.deals.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
+    const ratio = unweighted > 0 ? (weighted / unweighted) * 100 : 0;
+    return { ...g, count: g.deals.length, unweighted, weighted, ratio };
+  });
+
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center h-64 gap-3">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <p className="text-sm text-slate-500">Loading insights...</p>
     </div>
   );
-}
 
-function StatCard({ title, value, sub, icon, color }: any) {
-  return (<div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all duration-200 group"><div className="flex items-center justify-between mb-4"><span className={`w-10 h-10 rounded-lg ${color} flex items-center justify-center text-xl group-hover:scale-110 transition-transform`}>{icon}</span></div><h3 className="text-sm font-medium text-slate-500">{title}</h3><p className="text-2xl font-bold text-slate-900 mt-1">{value}</p><p className="text-xs text-slate-400 mt-1">{sub}</p></div>);
-}
-function StepCard({ num, title, desc }: any) {
-  return (<div className="bg-slate-50 rounded-xl p-4 border border-slate-100 flex gap-4 items-start"><div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{num}</div><div><h4 className="font-semibold text-slate-900 text-sm">{title}</h4><p className="text-xs text-slate-500 mt-1">{desc}</p></div></div>);
-}
-function CalcBox({ label, formula, example }: any) {
-  return (<div className="bg-white border border-slate-200 rounded-lg p-4"><div className="font-semibold text-slate-900 text-sm mb-2">{label}</div><div className="font-mono text-xs text-slate-700 bg-slate-50 px-3 py-2 rounded border border-slate-200 mb-2">{formula}</div><div className="text-xs text-slate-500 font-mono">💡 {example}</div></div>);
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Sales Insights</h1>
+        <p className="text-slate-500 text-sm mt-1">Realistic expected revenue based on deal probabilities.</p>
+      </div>
+
+      {/* Top Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Pipeline (Unweighted)</p>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{fmt(totalPipeline)}</p>
+          <p className="text-xs text-slate-400 mt-2">Best-case scenario if all deals close</p>
+        </div>
+        <div className="bg-white rounded-xl border border-emerald-200 p-6 shadow-sm bg-emerald-50/30">
+          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Weighted Forecast</p>
+          <p className="text-3xl font-bold text-emerald-900 mt-2">{fmt(weightedForecast)}</p>
+          <p className="text-xs text-emerald-600 mt-2">Realistic expected revenue</p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Open Deals</p>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{openDeals.length}</p>
+          <p className="text-xs text-slate-400 mt-2">Average Probability: <span className="font-semibold text-slate-700">{avgProb}%</span></p>
+        </div>
+      </div>
+
+      {/* Forecast by Probability Range */}
+      <div>
+        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span className="w-1 h-6 bg-blue-600 rounded-full"></span>
+          Forecast by Probability Range
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {probGroups.map(g => {
+            const colors: Record<string, { bg: string; border: string; text: string; bar: string }> = {
+              emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-900', bar: 'bg-emerald-500' },
+              amber: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-900', bar: 'bg-amber-500' },
+              slate: { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-900', bar: 'bg-slate-400' },
+            };
+            const c = colors[g.color];
+            return (
+              <div key={g.label} className={`${c.bg} rounded-xl border ${c.border} p-5`}>
+                <div className="flex justify-between items-center mb-3">
+                  <h3 className={`text-lg font-bold ${c.text}`}>{g.label}</h3>
+                  <span className="text-xs font-semibold bg-white px-2 py-1 rounded border border-slate-200">{g.count} deals</span>
+                </div>
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-slate-600">Unweighted:</span><span className="font-semibold">{fmt(g.unweighted)}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-600">Weighted:</span><span className="font-bold text-emerald-700">{fmt(g.weighted)}</span></div>
+                </div>
+                <div className="mt-4">
+                  <div className="w-full bg-white rounded-full h-2.5 border border-slate-200 overflow-hidden">
+                    <div className={`${c.bar} h-2.5 rounded-full transition-all duration-500`} style={{ width: `${g.ratio}%` }}></div>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-mono bg-white/60 p-1.5 rounded border border-slate-200 flex justify-between items-center">
+                    <span>{fmt(g.weighted)} ÷ {fmt(g.unweighted)}</span>
+                    <span className="font-bold text-slate-700">{Math.round(g.ratio)}% Ratio</span>
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Forecast by Expected Close Date */}
+      <div>
+        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span className="w-1 h-6 bg-emerald-600 rounded-full"></span>
+          Forecast by Expected Close Date
+        </h2>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Timeframe</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Deals</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Unweighted</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted Forecast</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Visual Ratio</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-slate-100">
+                {timeframeGroups.map((g, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-6 py-4 text-sm font-medium text-slate-900 flex items-center gap-2">
+                      <span>{g.icon}</span> {g.label}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{g.count}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{fmt(g.unweighted)}</td>
+                    <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">{fmt(g.weighted)}</td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3 mb-1">
+                        <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+                          <div className="bg-blue-500 h-2 rounded-full transition-all duration-500" style={{ width: `${g.ratio}%` }}></div>
+                        </div>
+                        <span className="text-xs font-bold text-slate-700 w-10 text-right">{Math.round(g.ratio)}%</span>
+                      </div>
+                      <p className="text-[9px] text-slate-400 font-mono truncate" title={`${fmt(g.weighted)} divided by ${fmt(g.unweighted)}`}>
+                        {fmt(g.weighted)} ÷ {fmt(g.unweighted)}
+                      </p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
