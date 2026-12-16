@@ -25,7 +25,6 @@ export async function POST(request: NextRequest) {
           probability: parseInt(row.Probability || row.probability) || 0, 
           estimatedRevenue: parseFloat(row['Estimated Revenue'] || row.estimatedRevenue) || 0, 
           quotationSent: (row['Quotation Sent'] || row.quotationSent || '').toLowerCase() === 'yes', 
-          contacted: (row['Contacted'] || row.contacted || '').toLowerCase() === 'yes',
           tender: (row['Tender'] || row.tender || '').toLowerCase() === 'yes',
           agent: row.Agent || row.agent || null,
           partner: row.Partner || row.partner || null,
