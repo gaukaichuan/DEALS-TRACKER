@@ -28,7 +28,11 @@ export async function POST(request: NextRequest) {
           tender: (row['Tender'] || row.tender || '').toLowerCase() === 'yes',
           agent: row.Agent || row.agent || null,
           partner: row.Partner || row.partner || null,
-          description: row.Description || row.description || '' 
+          description: row.Description || row.description || '',
+          attachmentPath: row['Attachment Path'] || row.attachmentPath || null,
+          status: row.Status || row.status || 'OPEN',
+          reason: row.Reason || row.reason || null,
+          improvement: row.Improvement || row.improvement || null,
         } 
       });
       results.success++;
