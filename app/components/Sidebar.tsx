@@ -31,7 +31,6 @@ export default function Sidebar() {
     { href: '/customers', icon: '🏢', label: 'Customers' },
     { href: '/deals', icon: '💼', label: 'Deals' },
     { href: '/orders', icon: '📦', label: 'Orders' },
-    { href: '/insights', icon: '📈', label: 'Insights' },
   ];
 
   return (
@@ -59,6 +58,7 @@ export default function Sidebar() {
         ))}
       </nav>
 
+      {/* Admin Tools - Always visible at bottom */}
       <div className="p-4 border-t border-slate-800 space-y-2">
         <button
           onClick={handleSeed}
