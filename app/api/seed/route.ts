@@ -11,6 +11,14 @@ export async function POST() {
     const c4 = await prisma.customer.create({ data: { companyName: 'Innovate Systems', pic: 'Sarah Lee', businessPhone: '+60166778899', email: 'sarah@innovate.com', address: 'Selangor, Malaysia' } });
     const c5 = await prisma.customer.create({ data: { companyName: 'Nexus Digital', pic: 'Mike Tan', businessPhone: '+60177889900', email: 'mike@nexus.com', address: 'KL, Malaysia' } });
 
+      // Sample Orders (converted from deals)
+    await prisma.order.createMany({ data: [
+      { customerId: c1.id, orderNumber: 'ORD-2024-001', openDate: new Date('2024-01-15'), closedDate: new Date('2024-03-15'), probability: 100, totalValue: 50000, description: 'Enterprise license - confirmed order', attachmentName: 'order-contract.pdf', attachmentData: demoFile },
+      { customerId: c2.id, orderNumber: 'ORD-2024-002', openDate: new Date('2024-02-01'), closedDate: null, probability: 100, totalValue: 35000, description: 'Annual maintenance - ongoing order' },
+      { customerId: c3.id, orderNumber: 'ORD-2024-003', openDate: new Date('2024-03-10'), closedDate: new Date('2024-06-20'), probability: 100, totalValue: 120000, description: 'Cloud migration project - completed' },
+    ]});
+
+    
     // Employees
     await prisma.employee.createMany({ data: [
       { name: 'Jackson Kai', department: 'Sales Management', email: 'jackson@crm.com', mobilePhone: '+60100000001', address: 'HQ' },
