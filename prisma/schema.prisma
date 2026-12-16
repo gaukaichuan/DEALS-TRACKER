@@ -33,27 +33,35 @@ model Customer {
   updatedAt     DateTime @updatedAt
 }
 
+enum DealStatus {
+  OPEN
+  WON
+  LOST
+  CANCEL
+}
+
 model Deal {
-  id                String   @id @default(cuid())
+  id                String     @id @default(cuid())
   customerId        String
-  customer          Customer @relation(fields: [customerId], references: [id])
-  quotationNo       String?  @db.VarChar(100)
+  customer          Customer   @relation(fields: [customerId], references: [id])
+  quotationNo       String?    @db.VarChar(100)
   openDate          DateTime
   projectStartDate  DateTime
   projectClosedDate DateTime?
-  lastMutationDate  DateTime @default(now())
+  lastMutationDate  DateTime   @default(now())
   probability       Int
   estimatedRevenue  Float
-  quotationSent     Boolean  @default(false)
-  contacted         Boolean  @default(false)
-  tender            Boolean  @default(false)
-  agent             String?  @db.VarChar(200)
-  partner           String?  @db.VarChar(200)
-  description       String   @default("")
-  attachmentName    String?  @db.VarChar(255)
-  attachmentData    String?  @db.Text
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  quotationSent     Boolean    @default(false)
+  tender            Boolean    @default(false)
+  agent             String?    @db.VarChar(200)
+  partner           String?    @db.VarChar(200)
+  description       String     @default("")
+  attachmentPath    String?    @db.VarChar(500)
+  status            DealStatus @default(OPEN)
+  reason            String?    @db.Text
+  improvement       String?    @db.Text
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 }
 
 model Order {
