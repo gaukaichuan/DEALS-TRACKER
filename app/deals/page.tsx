@@ -81,10 +81,10 @@ export default function DealsPage() {
 
     const payload = { ...formData, probability: parseInt(formData.probability) || 0, estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
     
-    // Clear reason/improvement if status is Open/Won
+        // Clear reason/improvement if status is Open/Won
     if (formData.status === 'OPEN' || formData.status === 'WON') {
-      payload.reason = null;
-      payload.improvement = null;
+      payload.reason = '';
+      payload.improvement = '';
     }
 
     if (editingId) {
