@@ -22,7 +22,6 @@ export async function POST(request: NextRequest) {
       probability: parseInt(body.probability) || 0,
       estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
       quotationSent: body.quotationSent || false,
-      contacted: body.contacted || false,
       tender: body.tender || false,
       agent: body.agent || null,
       partner: body.partner || null,
