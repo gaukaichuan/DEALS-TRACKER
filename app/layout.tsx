@@ -1,5 +1,6 @@
 import './globals.css'
 import Link from 'next/link'
+import AdminMenu from './components/AdminMenu'
 
 export const metadata = {
   title: 'Deals Tracker CRM',
@@ -30,8 +31,13 @@ export default function RootLayout({
             <NavItem href="/deals" icon="💼" label="Deals" />
             <NavItem href="/insights" icon="📈" label="Insights" />
           </nav>
-          <div className="p-4 border-t border-slate-800 text-xs text-slate-600">
-            © 2026 Deals Tracker
+
+          {/* Admin Tools - visible on every page */}
+          <div className="p-4 border-t border-slate-800 space-y-3">
+            <AdminMenu />
+            <div className="text-xs text-slate-600 text-center">
+              © 2026 Deals Tracker
+            </div>
           </div>
         </aside>
 
