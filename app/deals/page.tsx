@@ -13,7 +13,7 @@ export default function DealsPage() {
 
   const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
-    probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false,
+    probability: '50', estimatedRevenue: '', quotationSent: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentName: '', attachmentData: ''
   };
@@ -30,7 +30,6 @@ export default function DealsPage() {
       .catch(console.error);
   }, []);
 
-  // Auto-generate next quotation number based on existing deals
   const generateQuotationNo = () => {
     const year = new Date().getFullYear();
     const prefix = `QT-${year}-`;
@@ -61,7 +60,6 @@ export default function DealsPage() {
       probability: String(deal.probability),
       estimatedRevenue: String(deal.estimatedRevenue),
       quotationSent: deal.quotationSent,
-      contacted: deal.contacted || false,
       tender: deal.tender || false,
       agent: deal.agent || '',
       partner: deal.partner || '',
@@ -77,7 +75,7 @@ export default function DealsPage() {
     setEditingId(null);
     setFormData({
       ...defaultForm,
-      quotationNo: generateQuotationNo(), // Auto-generated, still editable
+      quotationNo: generateQuotationNo(),
     });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -182,7 +180,7 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* Quotation No (auto-generated, editable) */}
+            {/* Quotation No */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-500 uppercase">Quotation No <span className="text-slate-400 normal-case">(auto, editable)</span></label>
               <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2026-001" />
@@ -204,12 +202,21 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* Probability + Revenue */}
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label><input type="number" min="0" max="100" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})} /></div>
+            {/* ✅ Probability Dropdown (fixed 5 options) */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label>
+              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})}>
+                <option value="5">5%</option>
+                <option value="10">10%</option>
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="90">90%</option>
+              </select>
+            </div>
+
+            {/* Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
 
-            {/* Checkboxes */}
-            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.contacted} onChange={e => setFormData({...formData, contacted: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Contacted</span></label></div>
+            {/* Checkboxes: Quotation Sent, Tender */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
 
@@ -286,7 +293,6 @@ export default function DealsPage() {
                 <DetailRow label="Agent" value={selectedDeal.agent || '-'} />
                 <DetailRow label="Partner" value={selectedDeal.partner || '-'} />
                 <DetailRow label="Quotation Sent" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
-                <DetailRow label="Contacted" value={selectedDeal.contacted ? '✅ Yes' : '❌ No'} />
                 <DetailRow label="Deal Start (Opened)" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
                 <DetailRow label="Project Start" value={new Date(selectedDeal.projectStartDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
