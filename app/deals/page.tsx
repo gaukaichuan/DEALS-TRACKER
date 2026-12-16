@@ -11,12 +11,14 @@ export default function DealsPage() {
 
   const todayStr = new Date().toISOString().split('T')[0];
 
-  const [formData, setFormData] = useState({
+  const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
     probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentName: '', attachmentData: ''
-  });
+  };
+
+  const [formData, setFormData] = useState(defaultForm);
 
   useEffect(() => {
     Promise.all([fetch('/api/deals').then(res => res.json()), fetch('/api/customers').then(res => res.json())])
@@ -27,6 +29,15 @@ export default function DealsPage() {
       })
       .catch(console.error);
   }, []);
+
+  // Auto-generate next quotation number based on existing deals
+  const generateQuotationNo = () => {
+    const year = new Date().getFullYear();
+    const prefix = `QT-${year}-`;
+    const existing = deals.filter(d => d.quotationNo?.startsWith(prefix));
+    const nextNum = existing.length + 1;
+    return `${prefix}${String(nextNum).padStart(3, '0')}`;
+  };
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
 
@@ -62,6 +73,15 @@ export default function DealsPage() {
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openNew = () => {
+    setEditingId(null);
+    setFormData({
+      ...defaultForm,
+      quotationNo: generateQuotationNo(), // Auto-generated, still editable
+    });
+    setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = { ...formData, probability: parseInt(formData.probability) || 0, estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
@@ -73,7 +93,7 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false, agent: '', partner: '', description: '', quotationNo: '', attachmentName: '', attachmentData: '' });
+    setFormData(defaultForm);
   };
 
   const handleDelete = async (id: string) => {
@@ -115,7 +135,7 @@ export default function DealsPage() {
         <div className="flex flex-wrap gap-2">
           <a href="/api/deals/export" download="deals.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
-          <button onClick={() => { setEditingId(null); setShowForm(!showForm); }} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Deal</button>
+          <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Deal</button>
         </div>
       </div>
 
@@ -149,31 +169,46 @@ export default function DealsPage() {
                   </div>
                 </div>
               </div>
-              
-              {/* ✅ Deal Start (auto) + Last Mutation */}
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
                 <span>📅 Deal Start: <strong className="text-slate-700">{formData.openDate || todayStr}</strong></span>
                 <span>🕐 Last Mutation: <strong className="text-slate-700">{editingId ? 'Auto-updates on save' : 'Will be set on save'}</strong></span>
               </div>
             </div>
 
-            {/* Customer + Quotation No */}
+            {/* Customer */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer *</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
                 <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Quotation No</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2024-001" /></div>
 
-            {/* Agent + Partner (optional) */}
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})} placeholder="Agent name" /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})} placeholder="Partner name" /></div>
+            {/* Quotation No (auto-generated, editable) */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-500 uppercase">Quotation No <span className="text-slate-400 normal-case">(auto, editable)</span></label>
+              <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2026-001" />
+            </div>
+
+            {/* Agent dropdown */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label>
+              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})}>
+                <option value="">Select agent...</option>
+                {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
+              </select>
+            </div>
+
+            {/* Partner dropdown */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label>
+              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})}>
+                <option value="">Select partner...</option>
+                {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
+              </select>
+            </div>
 
             {/* Probability + Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label><input type="number" min="0" max="100" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
 
-            {/* Checkboxes: Contacted, Quotation Sent, Tender */}
+            {/* Checkboxes */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.contacted} onChange={e => setFormData({...formData, contacted: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Contacted</span></label></div>
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
@@ -214,7 +249,7 @@ export default function DealsPage() {
                   return (
                     <tr key={deal.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600 font-medium">{deal.quotationNo || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(toDateInput(deal.projectStartDate), toDateInput(deal.projectClosedDate))}</td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
