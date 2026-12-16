@@ -131,7 +131,7 @@ export default function DealsPage() {
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
-            {/* 📅 Dates Row — Opened Date removed, Project Start is manual */}
+            {/* 📅 Dates Row */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
@@ -149,8 +149,10 @@ export default function DealsPage() {
                   </div>
                 </div>
               </div>
-              {/* Last Mutation info only */}
+              
+              {/* ✅ Deal Start (auto) + Last Mutation */}
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
+                <span>📅 Deal Start: <strong className="text-slate-700">{formData.openDate || todayStr}</strong></span>
                 <span>🕐 Last Mutation: <strong className="text-slate-700">{editingId ? 'Auto-updates on save' : 'Will be set on save'}</strong></span>
               </div>
             </div>
@@ -250,7 +252,7 @@ export default function DealsPage() {
                 <DetailRow label="Partner" value={selectedDeal.partner || '-'} />
                 <DetailRow label="Quotation Sent" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
                 <DetailRow label="Contacted" value={selectedDeal.contacted ? '✅ Yes' : '❌ No'} />
-                <DetailRow label="Opened Date" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
+                <DetailRow label="Deal Start (Opened)" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
                 <DetailRow label="Project Start" value={new Date(selectedDeal.projectStartDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
                 <DetailRow label="Last Mutation Date" value={selectedDeal.lastMutationDate ? new Date(selectedDeal.lastMutationDate).toLocaleString() : '-'} />
