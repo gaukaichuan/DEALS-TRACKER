@@ -9,10 +9,13 @@ export default function DealsPage() {
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const todayStr = new Date().toISOString().split('T')[0];
+
   const [formData, setFormData] = useState({
-    customerId: '', openDate: '', projectClosedDate: '',
-    probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, description: '',
-    poNumber: '', attachmentName: '', attachmentData: ''
+    customerId: '', openDate: todayStr, projectStartDate: todayStr, projectClosedDate: '',
+    probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false,
+    agent: '', partner: '', description: '',
+    quotationNo: '', attachmentName: '', attachmentData: ''
   });
 
   useEffect(() => {
@@ -40,10 +43,21 @@ export default function DealsPage() {
   const openEdit = (deal: any) => {
     setEditingId(deal.id);
     setFormData({
-      customerId: deal.customerId, openDate: toDateInput(deal.openDate), projectClosedDate: toDateInput(deal.projectClosedDate),
-      probability: String(deal.probability), estimatedRevenue: String(deal.estimatedRevenue),
-      quotationSent: deal.quotationSent, contacted: deal.contacted || false,
-      description: deal.description || '', poNumber: deal.poNumber || '', attachmentName: deal.attachmentName || '', attachmentData: deal.attachmentData || '',
+      customerId: deal.customerId,
+      openDate: toDateInput(deal.openDate),
+      projectStartDate: toDateInput(deal.projectStartDate),
+      projectClosedDate: toDateInput(deal.projectClosedDate),
+      probability: String(deal.probability),
+      estimatedRevenue: String(deal.estimatedRevenue),
+      quotationSent: deal.quotationSent,
+      contacted: deal.contacted || false,
+      tender: deal.tender || false,
+      agent: deal.agent || '',
+      partner: deal.partner || '',
+      description: deal.description || '',
+      quotationNo: deal.quotationNo || '',
+      attachmentName: deal.attachmentName || '',
+      attachmentData: deal.attachmentData || '',
     });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -59,7 +73,7 @@ export default function DealsPage() {
       if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: '', projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, description: '', poNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', openDate: todayStr, projectStartDate: todayStr, projectClosedDate: '', probability: '50', estimatedRevenue: '', quotationSent: false, contacted: false, tender: false, agent: '', partner: '', description: '', quotationNo: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
@@ -81,9 +95,9 @@ export default function DealsPage() {
     }});
   };
 
-  const calculateDuration = (opened: string, closed: string | null) => {
-    if (!closed) return 'Ongoing';
-    return `${Math.abs(Math.ceil((new Date(closed).getTime() - new Date(opened).getTime()) / 86400000))} days`;
+  const calculateDuration = (start: string, end: string | null) => {
+    if (!end) return 'Ongoing';
+    return `${Math.abs(Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / 86400000))} days`;
   };
 
   const totalPipeline = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
@@ -99,7 +113,6 @@ export default function DealsPage() {
           <p className="text-slate-500 text-sm mt-1">Track your pipeline and manage deal probabilities.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/api/templates/deals" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition">📄 Template</a>
           <a href="/api/deals/export" download="deals.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
           <button onClick={() => { setEditingId(null); setShowForm(!showForm); }} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Deal</button>
@@ -117,20 +130,64 @@ export default function DealsPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer</label>
+
+            {/* 📅 Dates & Mutation Info Row */}
+            <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Opened Date</label>
+                  <input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date</label>
+                  <input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label>
+                  <input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration</label>
+                  <div className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-white text-slate-700 font-semibold">
+                    {calculateDuration(formData.projectStartDate, formData.projectClosedDate)}
+                  </div>
+                </div>
+              </div>
+              {/* Open Date + Last Mutation Date (small, side-by-side) */}
+              <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
+                <span>📅 Opened: <strong className="text-slate-700">{formData.openDate || '-'}</strong></span>
+                <span>🕐 Last Mutation: <strong className="text-slate-700">{editingId ? 'Auto-updates on save' : 'Will be set on save'}</strong></span>
+              </div>
+            </div>
+
+            {/* Customer + Quotation No */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer *</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
                 <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">PO Number</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.poNumber} onChange={e => setFormData({...formData, poNumber: e.target.value})} placeholder="e.g. PO-2024-001" /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Opened Date</label><input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Quotation No</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2024-001" /></div>
+
+            {/* Agent + Partner (optional) */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})} placeholder="Agent name" /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})} placeholder="Partner name" /></div>
+
+            {/* Probability + Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label><input type="number" min="0" max="100" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
+
+            {/* Checkboxes: Contacted, Quotation Sent, Tender */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.contacted} onChange={e => setFormData({...formData, contacted: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Contacted</span></label></div>
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
+            <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
+
+            {/* Attachment */}
+            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
+
+            {/* Description */}
             <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
+
+            {/* Buttons */}
             <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
               <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
               <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">{editingId ? '💾 Update Deal' : '💾 Save Deal'}</button>
@@ -139,17 +196,18 @@ export default function DealsPage() {
         </div>
       )}
 
+      {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-100">
             <thead className="bg-slate-50"><tr>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Customer</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">PO #</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Quotation #</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Duration</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Probability</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Est. Revenue</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Quotation</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Tender</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">File</th>
             </tr></thead>
             <tbody className="bg-white divide-y divide-slate-100">
@@ -159,12 +217,12 @@ export default function DealsPage() {
                   return (
                     <tr key={deal.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600 font-medium">{deal.poNumber || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(deal.openDate, deal.projectClosedDate)}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600 font-medium">{deal.quotationNo || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(deal.projectStartDate, deal.projectClosedDate)}</td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
-                      <td className="px-6 py-4">{deal.quotationSent ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">✅ Sent</span> : <span className="px-2 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">⏳ Pending</span>}</td>
+                      <td className="px-6 py-4">{deal.tender ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">🏛️ Tender</span> : <span className="text-slate-400">-</span>}</td>
                       <td className="px-6 py-4 text-sm">{deal.attachmentName ? <a href={deal.attachmentData} download={deal.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline">📎 {deal.attachmentName.length > 15 ? deal.attachmentName.substring(0,15)+'...' : deal.attachmentName}</a> : <span className="text-slate-400">-</span>}</td>
                     </tr>
                   );
@@ -188,14 +246,19 @@ export default function DealsPage() {
                 <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
                 <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
-                <MetricBox label="Duration" value={calculateDuration(selectedDeal.openDate, selectedDeal.projectClosedDate)} color="text-slate-700" />
+                <MetricBox label="Duration" value={calculateDuration(selectedDeal.projectStartDate, selectedDeal.projectClosedDate)} color="text-slate-700" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <DetailRow label="PO Number" value={selectedDeal.poNumber || 'Not set'} />
-                <DetailRow label="Quotation" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
+                <DetailRow label="Quotation No" value={selectedDeal.quotationNo || 'Not set'} />
+                <DetailRow label="Tender" value={selectedDeal.tender ? '🏛️ Yes' : 'No'} />
+                <DetailRow label="Agent" value={selectedDeal.agent || '-'} />
+                <DetailRow label="Partner" value={selectedDeal.partner || '-'} />
+                <DetailRow label="Quotation Sent" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
                 <DetailRow label="Contacted" value={selectedDeal.contacted ? '✅ Yes' : '❌ No'} />
                 <DetailRow label="Opened Date" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
+                <DetailRow label="Project Start" value={new Date(selectedDeal.projectStartDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
+                <DetailRow label="Last Mutation Date" value={selectedDeal.lastMutationDate ? new Date(selectedDeal.lastMutationDate).toLocaleString() : '-'} />
               </div>
               {selectedDeal.description && <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Description</h4><p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedDeal.description}</p></div>}
               <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedDeal.attachmentName ? (<a href={selectedDeal.attachmentData} download={selectedDeal.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedDeal.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached. Click Edit to upload.</p>)}</div>
