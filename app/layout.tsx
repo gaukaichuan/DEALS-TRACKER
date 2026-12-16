@@ -1,6 +1,5 @@
 import './globals.css'
 import Link from 'next/link'
-import AdminMenu from './components/AdminMenu'
 
 export const metadata = {
   title: 'Deals Tracker CRM',
@@ -62,4 +61,37 @@ function NavItem({ href, icon, label }: { href: string, icon: string, label: str
       <span>{label}</span>
     </Link>
   )
+}
+
+// Inline Admin Menu (no separate file needed)
+function AdminMenu() {
+  return (
+    <div className="space-y-2">
+      <a 
+        href="/api/seed" 
+        onClick={(e) => {
+          e.preventDefault();
+          if (!confirm('This will add sample data to your CRM. Continue?')) return;
+          fetch('/api/seed', { method: 'POST' })
+            .then(() => setTimeout(() => window.location.reload(), 1200));
+        }}
+        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition"
+      >
+        ⚡ Load Sample Data
+      </a>
+      <a 
+        href="/api/clear" 
+        onClick={(e) => {
+          e.preventDefault();
+          if (!confirm('⚠️ WARNING: This will DELETE ALL data. This cannot be undone!\n\nAre you sure?')) return;
+          if (!confirm('Really sure? All data will be permanently deleted!')) return;
+          fetch('/api/clear', { method: 'POST' })
+            .then(() => setTimeout(() => window.location.reload(), 1200));
+        }}
+        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition"
+      >
+        🗑️ Clear All Data
+      </a>
+    </div>
+  );
 }
