@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const deals = await prisma.deal.findMany({ include: { customer: true }, orderBy: { createdAt: 'desc' } });
-  const headers = ['Customer', 'Quotation No', 'Open Date', 'Project Start Date', 'Deal Closed Date', 'Last Mutation Date', 'Probability', 'Estimated Revenue', 'Quotation Sent', 'Contacted', 'Tender', 'Agent', 'Partner', 'Description', 'Attachment Name'];
+  const headers = ['Customer', 'Quotation No', 'Open Date', 'Project Start Date', 'Deal Closed Date', 'Last Mutation Date', 'Probability', 'Estimated Revenue', 'Quotation Sent', 'Tender', 'Agent', 'Partner', 'Description', 'Attachment Name'];
   const rows = deals.map(d => [
     d.customer?.companyName || '',
     d.quotationNo || '',
@@ -17,7 +17,6 @@ export async function GET() {
     d.probability,
     d.estimatedRevenue,
     d.quotationSent ? 'Yes' : 'No',
-    d.contacted ? 'Yes' : 'No',
     d.tender ? 'Yes' : 'No',
     d.agent || '',
     d.partner || '',
