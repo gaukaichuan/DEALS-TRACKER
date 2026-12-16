@@ -37,15 +37,19 @@ model Deal {
   id                String   @id @default(cuid())
   customerId        String
   customer          Customer @relation(fields: [customerId], references: [id])
+  quotationNo       String?  @db.VarChar(100)
   openDate          DateTime
   projectStartDate  DateTime
   projectClosedDate DateTime?
+  lastMutationDate  DateTime @default(now())
   probability       Int
   estimatedRevenue  Float
   quotationSent     Boolean  @default(false)
   contacted         Boolean  @default(false)
+  tender            Boolean  @default(false)
+  agent             String?  @db.VarChar(200)
+  partner           String?  @db.VarChar(200)
   description       String   @default("")
-  poNumber          String?  @db.VarChar(100)
   attachmentName    String?  @db.VarChar(255)
   attachmentData    String?  @db.Text
   createdAt         DateTime @default(now())
