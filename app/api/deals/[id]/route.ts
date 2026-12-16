@@ -21,8 +21,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         agent: body.agent || null,
         partner: body.partner || null,
         description: body.description || '',
-        attachmentName: body.attachmentName || null,
-        attachmentData: body.attachmentData || null,
+        attachmentPath: body.attachmentPath || null,
+        status: body.status || 'OPEN',
+        reason: body.reason || null,
+        improvement: body.improvement || null,
       },
       include: { customer: true },
     });
