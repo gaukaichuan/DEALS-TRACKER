@@ -15,7 +15,8 @@ export default function DealsPage() {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
     probability: '50', estimatedRevenue: '', quotationSent: false, tender: false,
     agent: '', partner: '', description: '',
-    quotationNo: '', attachmentName: '', attachmentData: ''
+    quotationNo: '', attachmentPath: '',
+    status: 'OPEN', reason: '', improvement: ''
   };
 
   const [formData, setFormData] = useState(defaultForm);
@@ -40,16 +41,6 @@ export default function DealsPage() {
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 500000) { alert('File too large! Max 500KB.'); e.target.value = ''; return; }
-      const reader = new FileReader();
-      reader.onloadend = () => setFormData(prev => ({ ...prev, attachmentName: file.name, attachmentData: reader.result as string }));
-      reader.readAsDataURL(file);
-    }
-  };
-
   const openEdit = (deal: any) => {
     setEditingId(deal.id);
     setFormData({
@@ -65,24 +56,37 @@ export default function DealsPage() {
       partner: deal.partner || '',
       description: deal.description || '',
       quotationNo: deal.quotationNo || '',
-      attachmentName: deal.attachmentName || '',
-      attachmentData: deal.attachmentData || '',
+      attachmentPath: deal.attachmentPath || '',
+      status: deal.status || 'OPEN',
+      reason: deal.reason || '',
+      improvement: deal.improvement || '',
     });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({
-      ...defaultForm,
-      quotationNo: generateQuotationNo(),
-    });
+    setFormData({ ...defaultForm, quotationNo: generateQuotationNo() });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validation for Lost/Cancel
+    if ((formData.status === 'LOST' || formData.status === 'CANCEL') && (!formData.reason || !formData.improvement)) {
+      alert('⚠️ Please fill in both "Reason" and "Improvement" for Lost/Cancelled deals.');
+      return;
+    }
+
     const payload = { ...formData, probability: parseInt(formData.probability) || 0, estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
+    
+    // Clear reason/improvement if status is Open/Won
+    if (formData.status === 'OPEN' || formData.status === 'WON') {
+      payload.reason = null;
+      payload.improvement = null;
+    }
+
     if (editingId) {
       const res = await fetch(`/api/deals/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) { const u = await res.json(); setDeals(deals.map(d => d.id === u.id ? u : d)); } else { alert('Failed to update deal.'); return; }
@@ -123,6 +127,16 @@ export default function DealsPage() {
 
   if (isLoading) return (<div className="flex flex-col items-center justify-center h-64 gap-3"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-sm text-slate-500">Loading...</p></div>);
 
+  const getStatusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      OPEN: 'bg-blue-50 text-blue-700 border-blue-200',
+      WON: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      LOST: 'bg-rose-50 text-rose-700 border-rose-200',
+      CANCEL: 'bg-slate-100 text-slate-600 border-slate-300',
+    };
+    return styles[status] || styles.OPEN;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
@@ -140,7 +154,7 @@ export default function DealsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">💼</div><div><p className="text-xs font-semibold text-slate-500 uppercase">Total Pipeline</p><p className="text-xl font-bold text-slate-900">RM {totalPipeline.toLocaleString()}</p></div></div>
         <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm flex items-center gap-4 bg-emerald-50/30"><div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">💰</div><div><p className="text-xs font-semibold text-emerald-700 uppercase">Weighted Revenue</p><p className="text-xl font-bold text-emerald-900">RM {Math.round(weightedRevenue).toLocaleString()}</p></div></div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-violet-50 flex items-center justify-center text-violet-600">📊</div><div><p className="text-xs font-semibold text-slate-500 uppercase">Active Deals</p><p className="text-xl font-bold text-slate-900">{deals.filter(d => !d.projectClosedDate).length}</p></div></div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-violet-50 flex items-center justify-center text-violet-600">📊</div><div><p className="text-xs font-semibold text-slate-500 uppercase">Active Deals</p><p className="text-xl font-bold text-slate-900">{deals.filter(d => !d.projectClosedDate && d.status === 'OPEN').length}</p></div></div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">🎯</div><div><p className="text-xs font-semibold text-slate-500 uppercase">Avg Probability</p><p className="text-xl font-bold text-slate-900">{deals.length ? Math.round(deals.reduce((s, d) => s + Number(d.probability || 0), 0) / deals.length) : 0}%</p></div></div>
       </div>
 
@@ -148,6 +162,24 @@ export default function DealsPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+            {/* Status Dropdown */}
+            <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-wrap items-center gap-4">
+              <label className="text-xs font-bold text-slate-700 uppercase">Deal Status:</label>
+              <select 
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white" 
+                value={formData.status} 
+                onChange={e => setFormData({...formData, status: e.target.value})}
+              >
+                <option value="OPEN">🔵 Open</option>
+                <option value="WON">🟢 Won</option>
+                <option value="LOST">🔴 Lost</option>
+                <option value="CANCEL">⚪ Cancel</option>
+              </select>
+              {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
+                <span className="text-xs text-rose-600 font-medium ml-2">⚠️ Reason & Improvement required below</span>
+              )}
+            </div>
 
             {/* 📅 Dates Row */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
@@ -186,15 +218,13 @@ export default function DealsPage() {
               <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2026-001" />
             </div>
 
-            {/* Agent dropdown */}
+            {/* Agent & Partner */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label>
               <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})}>
                 <option value="">Select agent...</option>
                 {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
               </select>
             </div>
-
-            {/* Partner dropdown */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label>
               <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})}>
                 <option value="">Select partner...</option>
@@ -202,26 +232,37 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* ✅ Probability Dropdown (fixed 5 options) */}
+            {/* Probability & Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})}>
-                <option value="5">5%</option>
-                <option value="10">10%</option>
-                <option value="50">50%</option>
-                <option value="75">75%</option>
-                <option value="90">90%</option>
+                <option value="5">5%</option><option value="10">10%</option><option value="50">50%</option><option value="75">75%</option><option value="90">90%</option>
               </select>
             </div>
-
-            {/* Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
 
-            {/* Checkboxes: Quotation Sent, Tender */}
+            {/* Checkboxes */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
 
-            {/* Attachment */}
-            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
+            {/* ✅ Conditional Reason & Improvement Fields */}
+            {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
+              <>
+                <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-4">
+                  <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">⚠️ Required for {formData.status} Deals</h3>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-rose-800 uppercase">Reason for Loss/Cancellation *</label>
+                    <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} placeholder="Why did we lose this deal?" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-rose-800 uppercase">Improvement / Next Steps *</label>
+                    <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.improvement} onChange={e => setFormData({...formData, improvement: e.target.value})} placeholder="What can we do better next time?" />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Attachment Path */}
+            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment Path (URL or File Path)</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.attachmentPath} onChange={e => setFormData({...formData, attachmentPath: e.target.value})} placeholder="e.g. https://drive.google.com/... or C:\Files\doc.pdf" /></div>
 
             {/* Description */}
             <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
@@ -242,27 +283,25 @@ export default function DealsPage() {
             <thead className="bg-slate-50"><tr>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Customer</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Quotation #</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Duration</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Status</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Probability</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Est. Revenue</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Tender</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">File</th>
             </tr></thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {deals.length === 0 ? (<tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
+              {deals.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
                 deals.map((deal) => {
                   const weightedRev = (Number(deal.probability || 0) / 100) * Number(deal.estimatedRevenue || 0);
                   return (
                     <tr key={deal.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedDeal(deal)}>
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(toDateInput(deal.projectStartDate), toDateInput(deal.projectClosedDate))}</td>
+                      <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(deal.status)}`}>{deal.status}</span></td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
                       <td className="px-6 py-4">{deal.tender ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">🏛️ Tender</span> : <span className="text-slate-400">-</span>}</td>
-                      <td className="px-6 py-4 text-sm">{deal.attachmentName ? <a href={deal.attachmentData} download={deal.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline">📎 {deal.attachmentName.length > 15 ? deal.attachmentName.substring(0,15)+'...' : deal.attachmentName}</a> : <span className="text-slate-400">-</span>}</td>
                     </tr>
                   );
                 })
@@ -277,7 +316,13 @@ export default function DealsPage() {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full my-8">
             <div className="border-b border-slate-200 p-6 flex justify-between items-start">
-              <div><h2 className="text-2xl font-bold text-slate-900">{selectedDeal.customer?.companyName || 'Unknown'}</h2><p className="text-sm text-slate-500 mt-1">Deal Details</p></div>
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-3">
+                  {selectedDeal.customer?.companyName || 'Unknown'}
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(selectedDeal.status)}`}>{selectedDeal.status}</span>
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">Deal Details</p>
+              </div>
               <button onClick={() => setSelectedDeal(null)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button>
             </div>
             <div className="p-6 space-y-6">
@@ -287,23 +332,33 @@ export default function DealsPage() {
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
                 <MetricBox label="Duration" value={calculateDuration(toDateInput(selectedDeal.projectStartDate), toDateInput(selectedDeal.projectClosedDate))} color="text-slate-700" />
               </div>
+              
+              {/* Show Reason/Improvement if Lost/Cancel */}
+              {(selectedDeal.status === 'LOST' || selectedDeal.status === 'CANCEL') && (
+                <div className="p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-3">
+                  <h4 className="text-xs font-bold text-rose-900 uppercase">Post-Mortem Analysis</h4>
+                  <div><span className="text-xs font-semibold text-rose-800 uppercase block mb-1">Reason:</span><p className="text-sm text-slate-800 bg-white p-2 rounded border border-rose-100">{selectedDeal.reason || 'Not provided'}</p></div>
+                  <div><span className="text-xs font-semibold text-rose-800 uppercase block mb-1">Improvement:</span><p className="text-sm text-slate-800 bg-white p-2 rounded border border-rose-100">{selectedDeal.improvement || 'Not provided'}</p></div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <DetailRow label="Quotation No" value={selectedDeal.quotationNo || 'Not set'} />
                 <DetailRow label="Tender" value={selectedDeal.tender ? '🏛️ Yes' : 'No'} />
                 <DetailRow label="Agent" value={selectedDeal.agent || '-'} />
                 <DetailRow label="Partner" value={selectedDeal.partner || '-'} />
                 <DetailRow label="Quotation Sent" value={selectedDeal.quotationSent ? '✅ Sent' : '⏳ Pending'} />
+                <DetailRow label="Attachment" value={selectedDeal.attachmentPath ? <a href={selectedDeal.attachmentPath} target="_blank" className="text-blue-600 hover:underline">View File ↗</a> : '-'} />
                 <DetailRow label="Deal Start (Opened)" value={new Date(selectedDeal.openDate).toLocaleDateString()} />
                 <DetailRow label="Project Start" value={new Date(selectedDeal.projectStartDate).toLocaleDateString()} />
                 <DetailRow label="Deal Closed Date" value={selectedDeal.projectClosedDate ? new Date(selectedDeal.projectClosedDate).toLocaleDateString() : 'Not closed yet'} />
                 <DetailRow label="Last Mutation Date" value={selectedDeal.lastMutationDate ? new Date(selectedDeal.lastMutationDate).toLocaleString() : '-'} />
               </div>
               {selectedDeal.description && <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Description</h4><p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedDeal.description}</p></div>}
-              <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedDeal.attachmentName ? (<a href={selectedDeal.attachmentData} download={selectedDeal.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedDeal.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached. Click Edit to upload.</p>)}</div>
             </div>
             <div className="border-t border-slate-200 p-6 flex justify-between">
               <button onClick={() => handleDelete(selectedDeal.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700">🗑️ Delete Deal</button>
-              <div className="flex gap-3"><button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit</button><button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button></div>
+              <div className="flex gap-3"><button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit Status/Details</button><button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button></div>
             </div>
           </div>
         </div>
@@ -315,6 +370,6 @@ export default function DealsPage() {
 function MetricBox({ label, value, color }: { label: string; value: string; color: string }) {
   return (<div className="bg-slate-50 rounded-lg p-3 border border-slate-200"><p className="text-xs text-slate-500 font-semibold uppercase">{label}</p><p className={`text-lg font-bold ${color} mt-1`}>{value}</p></div>);
 }
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (<div className="flex justify-between items-center py-2 border-b border-slate-100"><span className="text-xs font-semibold text-slate-500 uppercase">{label}</span><span className="text-sm font-medium text-slate-900">{value}</span></div>);
+function DetailRow({ label, value }: { label: string; value: any }) {
+  return (<div className="flex justify-between items-center py-2 border-b border-slate-100"><span className="text-xs font-semibold text-slate-500 uppercase">{label}</span><span className="text-sm font-medium text-slate-900 text-right max-w-[60%]">{value}</span></div>);
 }
