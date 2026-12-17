@@ -68,13 +68,16 @@ model Order {
   id                String   @id @default(cuid())
   customerId        String
   customer          Customer @relation(fields: [customerId], references: [id])
+  dealId            String?  @unique @db.VarChar(100)
   orderNumber       String?  @db.VarChar(100)
   openDate          DateTime
   closedDate        DateTime?
   probability       Int      @default(100)
   totalValue        Float
+  agent             String?  @db.VarChar(200)
+  partner           String?  @db.VarChar(200)
   description       String   @default("")
-  attachmentName    String?  @db.VarChar(255)
+  attachmentName    String?  @db.VarChar(500)
   attachmentData    String?  @db.Text
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
