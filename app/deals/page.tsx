@@ -170,7 +170,7 @@ export default function DealsPage() {
   const isLostDeal = formData.probability === '0';
   
   // ✅ ONLY lock if we are editing an EXISTING deal that was ALREADY saved as LOST
-  const isReadOnly = editingId && originalStatus === 'LOST';
+    const isReadOnly = Boolean(editingId && originalStatus === 'LOST');
 
   return (
     <div className="space-y-6">
