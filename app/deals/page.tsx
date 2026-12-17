@@ -13,7 +13,7 @@ export default function DealsPage() {
 
   const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
-    probability: '5', estimatedRevenue: '', quotationSent: false, tender: false,
+    projectDuration: '', probability: '5', estimatedRevenue: '', quotationSent: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentPath: '',
     status: 'OPEN', reason: '', improvement: ''
@@ -48,6 +48,7 @@ export default function DealsPage() {
       openDate: toDateInput(deal.openDate),
       projectStartDate: toDateInput(deal.projectStartDate),
       projectClosedDate: toDateInput(deal.projectClosedDate),
+      projectDuration: deal.projectDuration || '',
       probability: String(deal.probability),
       estimatedRevenue: String(deal.estimatedRevenue),
       quotationSent: deal.quotationSent,
@@ -124,11 +125,6 @@ export default function DealsPage() {
     }});
   };
 
-  const calculateDuration = (start: string, end: string | null) => {
-    if (!start || !end) return 'Ongoing';
-    return `${Math.abs(Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / 86400000))} days`;
-  };
-
   const totalPipeline = deals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
   const weightedRevenue = deals.reduce((s, d) => s + ((Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0)), 0);
 
@@ -144,7 +140,6 @@ export default function DealsPage() {
     return styles[status] || styles.OPEN;
   };
 
-  // ✅ Auto-switch status to WON when probability is 100%
   const handleProbabilityChange = (val: string) => {
     const newData = { ...formData, probability: val };
     if (val === '100') {
@@ -197,7 +192,7 @@ export default function DealsPage() {
               )}
             </div>
 
-            {/* 📅 Dates Row */}
+            {/* 📅 Dates Row — Project Duration is now FREE TEXT */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
@@ -209,10 +204,8 @@ export default function DealsPage() {
                   <input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration</label>
-                  <div className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-white text-slate-700 font-semibold">
-                    {calculateDuration(formData.projectStartDate, formData.projectClosedDate)}
-                  </div>
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration <span className="text-slate-400 normal-case">(free text)</span></label>
+                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})} placeholder="e.g. 3 months, 90 days, Q1 2027" />
                 </div>
               </div>
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
@@ -248,7 +241,7 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* ✅ Probability Dropdown with 100% option */}
+            {/* Probability Dropdown with 100% option */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
                 <option value="5">5% - Received pre-screening / RFI</option>
@@ -268,20 +261,18 @@ export default function DealsPage() {
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
 
-            {/* ✅ Green Banner when 100% is selected */}
+            {/* Green Banner when 100% */}
             {isWonDeal && (
               <div className="md:col-span-2 p-4 bg-emerald-50 rounded-lg border-2 border-emerald-400 flex items-start gap-3">
                 <span className="text-2xl">🏆</span>
                 <div>
                   <h3 className="text-sm font-bold text-emerald-900">Deal Won — Auto-Order Creation</h3>
-                  <p className="text-xs text-emerald-800 mt-1">
-                    Status will auto-set to <strong>WON</strong>. On save, all deal details will be copied to a new <strong>Order</strong> record (or update the existing linked order).
-                  </p>
+                  <p className="text-xs text-emerald-800 mt-1">Status will auto-set to <strong>WON</strong>. On save, all deal details will be copied to a new <strong>Order</strong> record.</p>
                 </div>
               </div>
             )}
 
-            {/* Conditional Reason & Improvement Fields */}
+            {/* Conditional Reason & Improvement */}
             {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
               <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-4">
                 <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">⚠️ Required for {formData.status} Deals</h3>
@@ -322,12 +313,13 @@ export default function DealsPage() {
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Quotation #</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Status</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Probability</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Duration</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Est. Revenue</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-emerald-700 uppercase bg-emerald-50/50">Weighted</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Tender</th>
             </tr></thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {deals.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
+              {deals.length === 0 ? (<tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500">No deals found.</td></tr>) : (
                 deals.map((deal) => {
                   const weightedRev = (Number(deal.probability || 0) / 100) * Number(deal.estimatedRevenue || 0);
                   return (
@@ -336,6 +328,7 @@ export default function DealsPage() {
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
                       <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(deal.status)}`}>{deal.status}</span></td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 90 ? 'bg-emerald-500' : deal.probability >= 50 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{deal.projectDuration || '-'}</td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
                       <td className="px-6 py-4">{deal.tender ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">🏛️ Tender</span> : <span className="text-slate-400">-</span>}</td>
@@ -367,7 +360,7 @@ export default function DealsPage() {
                 <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
                 <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
-                <MetricBox label="Duration" value={calculateDuration(toDateInput(selectedDeal.projectStartDate), toDateInput(selectedDeal.projectClosedDate))} color="text-slate-700" />
+                <MetricBox label="Duration" value={selectedDeal.projectDuration || '-'} color="text-slate-700" />
               </div>
               
               {(selectedDeal.status === 'LOST' || selectedDeal.status === 'CANCEL') && (
