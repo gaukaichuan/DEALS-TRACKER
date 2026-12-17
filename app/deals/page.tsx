@@ -87,10 +87,19 @@ export default function DealsPage() {
 
     if (editingId) {
       const res = await fetch(`/api/deals/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (res.ok) { const u = await res.json(); setDeals(deals.map(d => d.id === u.id ? u : d)); } else { alert('Failed to update deal.'); return; }
+      if (res.ok) { 
+        const u = await res.json(); 
+        setDeals(deals.map(d => d.id === u.id ? u : d));
+        if (u.autoOrderCreated) alert('✅ Deal WON! An Order has been auto-created.');
+        else if (u.autoOrderUpdated) alert('✅ Deal WON! The linked Order has been updated.');
+      } else { alert('Failed to update deal.'); return; }
     } else {
       const res = await fetch('/api/deals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (res.ok) setDeals([await res.json(), ...deals]); else { alert('Failed to save deal.'); return; }
+      if (res.ok) {
+        const newDeal = await res.json();
+        setDeals([newDeal, ...deals]);
+        if (newDeal.autoOrderCreated) alert('✅ Deal WON! An Order has been auto-created.');
+      } else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
     setFormData(defaultForm);
@@ -134,6 +143,19 @@ export default function DealsPage() {
     };
     return styles[status] || styles.OPEN;
   };
+
+  // ✅ Auto-switch status to WON when probability is 100%
+  const handleProbabilityChange = (val: string) => {
+    const newData = { ...formData, probability: val };
+    if (val === '100') {
+      newData.status = 'WON';
+      newData.reason = '';
+      newData.improvement = '';
+    }
+    setFormData(newData);
+  };
+
+  const isWonDeal = formData.probability === '100';
 
   return (
     <div className="space-y-6">
@@ -226,15 +248,16 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* ✅ Updated Probability Dropdown with Descriptions */}
+            {/* ✅ Probability Dropdown with 100% option */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
-              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})}>
+              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
                 <option value="5">5% - Received pre-screening / RFI</option>
                 <option value="10">10% - Market survey</option>
                 <option value="25">25% - RFQ / tender (ITB)</option>
                 <option value="50">50% - Technical clarification</option>
                 <option value="75">75% - Techno-com</option>
                 <option value="90">90% - Commercial negotiation</option>
+                <option value="100">100% - 🏆 Deal Won (auto-create Order)</option>
               </select>
             </div>
 
@@ -244,6 +267,19 @@ export default function DealsPage() {
             {/* Checkboxes */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
+
+            {/* ✅ Green Banner when 100% is selected */}
+            {isWonDeal && (
+              <div className="md:col-span-2 p-4 bg-emerald-50 rounded-lg border-2 border-emerald-400 flex items-start gap-3">
+                <span className="text-2xl">🏆</span>
+                <div>
+                  <h3 className="text-sm font-bold text-emerald-900">Deal Won — Auto-Order Creation</h3>
+                  <p className="text-xs text-emerald-800 mt-1">
+                    Status will auto-set to <strong>WON</strong>. On save, all deal details will be copied to a new <strong>Order</strong> record (or update the existing linked order).
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Conditional Reason & Improvement Fields */}
             {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
@@ -269,7 +305,9 @@ export default function DealsPage() {
             {/* Buttons */}
             <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
               <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
-              <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">{editingId ? '💾 Update Deal' : '💾 Save Deal'}</button>
+              <button type="submit" className={`px-6 py-2.5 rounded-lg text-sm font-semibold text-white ${isWonDeal ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                {isWonDeal ? '🏆 Save as WON & Create Order' : editingId ? '💾 Update Deal' : '💾 Save Deal'}
+              </button>
             </div>
           </form>
         </div>
@@ -297,7 +335,7 @@ export default function DealsPage() {
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
                       <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(deal.status)}`}>{deal.status}</span></td>
-                      <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 70 ? 'bg-emerald-500' : deal.probability >= 40 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
+                      <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 90 ? 'bg-emerald-500' : deal.probability >= 50 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
                       <td className="px-6 py-4">{deal.tender ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">🏛️ Tender</span> : <span className="text-slate-400">-</span>}</td>
@@ -337,6 +375,13 @@ export default function DealsPage() {
                   <h4 className="text-xs font-bold text-rose-900 uppercase">Post-Mortem Analysis</h4>
                   <div><span className="text-xs font-semibold text-rose-800 uppercase block mb-1">Reason:</span><p className="text-sm text-slate-800 bg-white p-2 rounded border border-rose-100">{selectedDeal.reason || 'Not provided'}</p></div>
                   <div><span className="text-xs font-semibold text-rose-800 uppercase block mb-1">Improvement:</span><p className="text-sm text-slate-800 bg-white p-2 rounded border border-rose-100">{selectedDeal.improvement || 'Not provided'}</p></div>
+                </div>
+              )}
+
+              {selectedDeal.status === 'WON' && (
+                <div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200">
+                  <h4 className="text-xs font-bold text-emerald-900 uppercase mb-2">🏆 Order Auto-Created</h4>
+                  <p className="text-sm text-emerald-800">This deal has been automatically copied to the <strong>Orders</strong> module.</p>
                 </div>
               )}
 
