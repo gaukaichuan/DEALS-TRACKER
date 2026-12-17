@@ -5,8 +5,6 @@ const prisma = new PrismaClient();
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const body = await request.json();
-    
-    // Force WON status if probability is 100
     const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
 
     const updated = await prisma.deal.update({
@@ -17,6 +15,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         openDate: new Date(body.openDate),
         projectStartDate: body.projectStartDate ? new Date(body.projectStartDate) : new Date(body.openDate),
         projectClosedDate: body.projectClosedDate ? new Date(body.projectClosedDate) : null,
+        projectDuration: body.projectDuration || null,
         lastMutationDate: new Date(),
         probability: parseInt(body.probability) || 0,
         estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
@@ -33,7 +32,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       include: { customer: true },
     });
 
-    // ✅ Auto-create or update Order if probability is 100
     let autoOrderCreated = false;
     let autoOrderUpdated = false;
     if (updated.probability === 100) {
@@ -82,7 +80,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    // Also delete linked order if exists
     await prisma.order.deleteMany({ where: { dealId: params.id } });
     await prisma.deal.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
