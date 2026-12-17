@@ -5,7 +5,11 @@ const prisma = new PrismaClient();
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const body = await request.json();
-    const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
+    
+    // Force status based on probability
+    let finalStatus = body.status || 'OPEN';
+    if (parseInt(body.probability) === 100) finalStatus = 'WON';
+    else if (parseInt(body.probability) === 0) finalStatus = 'LOST';
 
     const updated = await prisma.deal.update({
       where: { id: params.id },
