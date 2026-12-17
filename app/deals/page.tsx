@@ -13,7 +13,7 @@ export default function DealsPage() {
 
   const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
-    probability: '50', estimatedRevenue: '', quotationSent: false, tender: false,
+    probability: '5', estimatedRevenue: '', quotationSent: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentPath: '',
     status: 'OPEN', reason: '', improvement: ''
@@ -73,7 +73,6 @@ export default function DealsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validation for Lost/Cancel
     if ((formData.status === 'LOST' || formData.status === 'CANCEL') && (!formData.reason || !formData.improvement)) {
       alert('⚠️ Please fill in both "Reason" and "Improvement" for Lost/Cancelled deals.');
       return;
@@ -81,7 +80,6 @@ export default function DealsPage() {
 
     const payload = { ...formData, probability: parseInt(formData.probability) || 0, estimatedRevenue: parseFloat(formData.estimatedRevenue) || 0 };
     
-        // Clear reason/improvement if status is Open/Won
     if (formData.status === 'OPEN' || formData.status === 'WON') {
       payload.reason = '';
       payload.improvement = '';
@@ -166,11 +164,7 @@ export default function DealsPage() {
             {/* Status Dropdown */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-wrap items-center gap-4">
               <label className="text-xs font-bold text-slate-700 uppercase">Deal Status:</label>
-              <select 
-                className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white" 
-                value={formData.status} 
-                onChange={e => setFormData({...formData, status: e.target.value})}
-              >
+              <select className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>
                 <option value="OPEN">🔵 Open</option>
                 <option value="WON">🟢 Won</option>
                 <option value="LOST">🔴 Lost</option>
@@ -232,33 +226,38 @@ export default function DealsPage() {
               </select>
             </div>
 
-            {/* Probability & Revenue */}
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability (%)</label>
+            {/* ✅ Updated Probability Dropdown with Descriptions */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
               <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => setFormData({...formData, probability: e.target.value})}>
-                <option value="5">5%</option><option value="10">10%</option><option value="50">50%</option><option value="75">75%</option><option value="90">90%</option>
+                <option value="5">5% - Received pre-screening / RFI</option>
+                <option value="10">10% - Market survey</option>
+                <option value="25">25% - RFQ / tender (ITB)</option>
+                <option value="50">50% - Technical clarification</option>
+                <option value="75">75% - Techno-com</option>
+                <option value="90">90% - Commercial negotiation</option>
               </select>
             </div>
+
+            {/* Revenue */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
 
             {/* Checkboxes */}
             <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
             <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
 
-            {/* ✅ Conditional Reason & Improvement Fields */}
+            {/* Conditional Reason & Improvement Fields */}
             {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
-              <>
-                <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-4">
-                  <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">⚠️ Required for {formData.status} Deals</h3>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-rose-800 uppercase">Reason for Loss/Cancellation *</label>
-                    <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} placeholder="Why did we lose this deal?" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-rose-800 uppercase">Improvement / Next Steps *</label>
-                    <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.improvement} onChange={e => setFormData({...formData, improvement: e.target.value})} placeholder="What can we do better next time?" />
-                  </div>
+              <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-4">
+                <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">⚠️ Required for {formData.status} Deals</h3>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-rose-800 uppercase">Reason for Loss/Cancellation *</label>
+                  <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} placeholder="Why did we lose this deal?" />
                 </div>
-              </>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-rose-800 uppercase">Improvement / Next Steps *</label>
+                  <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.improvement} onChange={e => setFormData({...formData, improvement: e.target.value})} placeholder="What can we do better next time?" />
+                </div>
+              </div>
             )}
 
             {/* Attachment Path */}
@@ -333,7 +332,6 @@ export default function DealsPage() {
                 <MetricBox label="Duration" value={calculateDuration(toDateInput(selectedDeal.projectStartDate), toDateInput(selectedDeal.projectClosedDate))} color="text-slate-700" />
               </div>
               
-              {/* Show Reason/Improvement if Lost/Cancel */}
               {(selectedDeal.status === 'LOST' || selectedDeal.status === 'CANCEL') && (
                 <div className="p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-3">
                   <h4 className="text-xs font-bold text-rose-900 uppercase">Post-Mortem Analysis</h4>
