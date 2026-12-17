@@ -11,8 +11,6 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  
-  // Force WON status if probability is 100
   const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
 
   const deal = await prisma.deal.create({
@@ -22,6 +20,7 @@ export async function POST(request: NextRequest) {
       openDate: body.openDate ? new Date(body.openDate) : new Date(),
       projectStartDate: body.projectStartDate ? new Date(body.projectStartDate) : new Date(),
       projectClosedDate: body.projectClosedDate ? new Date(body.projectClosedDate) : null,
+      projectDuration: body.projectDuration || null,
       lastMutationDate: new Date(),
       probability: parseInt(body.probability) || 0,
       estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
@@ -38,7 +37,6 @@ export async function POST(request: NextRequest) {
     include: { customer: true }
   });
 
-  // ✅ Auto-create Order if probability is 100
   let autoOrderCreated = false;
   if (deal.probability === 100) {
     await prisma.order.create({
