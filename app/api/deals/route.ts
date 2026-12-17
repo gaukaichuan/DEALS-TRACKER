@@ -11,7 +11,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
+  
+  // Force status based on probability
+  let finalStatus = body.status || 'OPEN';
+  if (parseInt(body.probability) === 100) finalStatus = 'WON';
+  else if (parseInt(body.probability) === 0) finalStatus = 'LOST';
 
   const deal = await prisma.deal.create({
     data: {
