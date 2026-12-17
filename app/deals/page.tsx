@@ -8,6 +8,9 @@ export default function DealsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  
+  // ✅ Track the original status to prevent premature locking
+  const [originalStatus, setOriginalStatus] = useState('OPEN');
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -43,6 +46,7 @@ export default function DealsPage() {
 
   const openEdit = (deal: any) => {
     setEditingId(deal.id);
+    setOriginalStatus(deal.status || 'OPEN'); // ✅ Remember the saved status
     setFormData({
       customerId: deal.customerId,
       openDate: toDateInput(deal.openDate),
@@ -67,6 +71,7 @@ export default function DealsPage() {
 
   const openNew = () => {
     setEditingId(null);
+    setOriginalStatus('OPEN');
     setFormData({ ...defaultForm, quotationNo: generateQuotationNo() });
     setSelectedDeal(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -140,17 +145,32 @@ export default function DealsPage() {
     return styles[status] || styles.OPEN;
   };
 
+  // ✅ Auto-update probability when status changes
+  const handleStatusChange = (val: string) => {
+    const newData = { ...formData, status: val };
+    if (val === 'LOST') {
+      newData.probability = '0'; // Auto set to 0%
+    }
+    setFormData(newData);
+  };
+
   const handleProbabilityChange = (val: string) => {
     const newData = { ...formData, probability: val };
     if (val === '100') {
       newData.status = 'WON';
       newData.reason = '';
       newData.improvement = '';
+    } else if (val === '0') {
+      newData.status = 'LOST';
     }
     setFormData(newData);
   };
 
   const isWonDeal = formData.probability === '100';
+  const isLostDeal = formData.probability === '0';
+  
+  // ✅ ONLY lock if we are editing an EXISTING deal that was ALREADY saved as LOST
+  const isReadOnly = editingId && originalStatus === 'LOST';
 
   return (
     <div className="space-y-6">
@@ -174,38 +194,62 @@ export default function DealsPage() {
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
-          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
+        <div className={`bg-white rounded-xl border shadow-lg p-6 ${isReadOnly ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'}`}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <span className="w-1 h-6 bg-blue-600 rounded-full"></span>
+              {editingId ? 'Edit Deal' : 'Add New Deal'}
+            </h2>
+            {isReadOnly && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300">🔒 READ-ONLY (Archived Lost Deal)</span>
+            )}
+          </div>
+
+          {isReadOnly && (
+            <div className="mb-4 p-3 bg-rose-100 border border-rose-300 rounded-lg flex items-start gap-3">
+              <span className="text-xl">🔒</span>
+              <div>
+                <p className="text-sm font-semibold text-rose-900">This deal is marked as LOST and is locked for editing.</p>
+                <p className="text-xs text-rose-700 mt-1">Lost deals are archived as-is to preserve historical accuracy. Contact an admin if changes are needed.</p>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
             {/* Status Dropdown */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-wrap items-center gap-4">
               <label className="text-xs font-bold text-slate-700 uppercase">Deal Status:</label>
-              <select className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>
+              <select 
+                disabled={isReadOnly}
+                className={`border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} 
+                value={formData.status} 
+                onChange={e => handleStatusChange(e.target.value)}
+              >
                 <option value="OPEN">🔵 Open</option>
                 <option value="WON">🟢 Won</option>
-                <option value="LOST">🔴 Lost</option>
+                <option value="LOST">🔴 Lost (auto 0%)</option>
                 <option value="CANCEL">⚪ Cancel</option>
               </select>
-              {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
+              {(formData.status === 'LOST' || formData.status === 'CANCEL') && !isReadOnly && (
                 <span className="text-xs text-rose-600 font-medium ml-2">⚠️ Reason & Improvement required below</span>
               )}
             </div>
 
-            {/* 📅 Dates Row — Project Duration is now FREE TEXT */}
+            {/* 📅 Dates Row */}
             <div className="md:col-span-2 p-4 bg-slate-50 rounded-lg border border-slate-200">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date *</label>
-                  <input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
+                  <input type="date" required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label>
-                  <input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} />
+                  <input type="date" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration <span className="text-slate-400 normal-case">(free text)</span></label>
-                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})} placeholder="e.g. 3 months, 90 days, Q1 2027" />
+                  <input type="text" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})} placeholder="e.g. 3 months, 90 days, Q1 2027" />
                 </div>
               </div>
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
@@ -216,7 +260,7 @@ export default function DealsPage() {
 
             {/* Customer */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer *</label>
-              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
+              <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : 'bg-white'}`} value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
                 <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
               </select>
             </div>
@@ -224,26 +268,27 @@ export default function DealsPage() {
             {/* Quotation No */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-500 uppercase">Quotation No <span className="text-slate-400 normal-case">(auto, editable)</span></label>
-              <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono" value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2026-001" />
+              <input type="text" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.quotationNo} onChange={e => setFormData({...formData, quotationNo: e.target.value})} placeholder="e.g. QT-2026-001" />
             </div>
 
             {/* Agent & Partner */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label>
-              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})}>
+              <select disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})}>
                 <option value="">Select agent...</option>
                 {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
               </select>
             </div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label>
-              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})}>
+              <select disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})}>
                 <option value="">Select partner...</option>
                 {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
               </select>
             </div>
 
-            {/* Probability Dropdown with 100% option */}
+            {/* Probability Dropdown */}
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
-              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold" value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
+              <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
+                <option value="0">0% - ❌ Deal Lost (locks record)</option>
                 <option value="5">5% - Received pre-screening / RFI</option>
                 <option value="10">10% - Market survey</option>
                 <option value="25">25% - RFQ / tender (ITB)</option>
@@ -255,14 +300,20 @@ export default function DealsPage() {
             </div>
 
             {/* Revenue */}
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Est. Revenue (RM)</label><input type="number" min="0" step="0.01" required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.estimatedRevenue} onChange={e => setFormData({...formData, estimatedRevenue: e.target.value})} /></div>
 
             {/* Checkboxes */}
-            <div className="space-y-1.5 flex items-end"><label className="flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full hover:bg-slate-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} /><span className="text-sm font-medium text-slate-700">Quotation Sent</span></label></div>
-            <div className="space-y-1.5 flex items-end md:col-span-2"><label className="flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full hover:bg-amber-50 transition"><input type="checkbox" className="w-5 h-5" checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} /><span className="text-sm font-medium text-amber-900">🏛️ Tender</span></label></div>
+            <div className="space-y-1.5 flex items-end"><label className={`flex items-center gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg w-full transition ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50'}`}>
+              <input type="checkbox" className="w-5 h-5" disabled={isReadOnly} checked={formData.quotationSent} onChange={e => setFormData({...formData, quotationSent: e.target.checked})} />
+              <span className="text-sm font-medium text-slate-700">Quotation Sent</span>
+            </label></div>
+            <div className="space-y-1.5 flex items-end md:col-span-2"><label className={`flex items-center gap-3 cursor-pointer p-3 border border-amber-200 bg-amber-50/50 rounded-lg w-full transition ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'hover:bg-amber-50'}`}>
+              <input type="checkbox" className="w-5 h-5" disabled={isReadOnly} checked={formData.tender} onChange={e => setFormData({...formData, tender: e.target.checked})} />
+              <span className="text-sm font-medium text-amber-900">🏛️ Tender</span>
+            </label></div>
 
-            {/* Green Banner when 100% */}
-            {isWonDeal && (
+            {/* Banners */}
+            {isWonDeal && !isReadOnly && (
               <div className="md:col-span-2 p-4 bg-emerald-50 rounded-lg border-2 border-emerald-400 flex items-start gap-3">
                 <span className="text-2xl">🏆</span>
                 <div>
@@ -272,33 +323,64 @@ export default function DealsPage() {
               </div>
             )}
 
-            {/* Conditional Reason & Improvement */}
+            {isLostDeal && !isReadOnly && (
+              <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border-2 border-rose-400 flex items-start gap-3">
+                <span className="text-2xl">❌</span>
+                <div>
+                  <h3 className="text-sm font-bold text-rose-900">Deal Lost — Record will lock AFTER save</h3>
+                  <p className="text-xs text-rose-800 mt-1">Status is <strong>LOST</strong> (0%). Fill in <strong>Reason</strong> and <strong>Improvement</strong> below. Once saved, this deal becomes permanently read-only.</p>
+                </div>
+              </div>
+            )}
+
+            {/* Reason & Improvement */}
             {(formData.status === 'LOST' || formData.status === 'CANCEL') && (
               <div className="md:col-span-2 p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-4">
-                <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">⚠️ Required for {formData.status} Deals</h3>
+                <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">
+                  ⚠️ Required for {formData.status} Deals
+                  {isReadOnly && <span className="text-xs font-normal text-rose-600 ml-2">(archived — cannot be changed)</span>}
+                </h3>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-rose-800 uppercase">Reason for Loss/Cancellation *</label>
-                  <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.reason} onChange={e => setFormData({...formData, reason: e.target.value})} placeholder="Why did we lose this deal?" />
+                  <textarea 
+                    required={!isReadOnly} 
+                    disabled={isReadOnly}
+                    className={`w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-80 cursor-not-allowed' : ''}`} 
+                    rows={2} 
+                    value={formData.reason} 
+                    onChange={e => setFormData({...formData, reason: e.target.value})} 
+                    placeholder="Why did we lose this deal?" 
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-rose-800 uppercase">Improvement / Next Steps *</label>
-                  <textarea required className="w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white" rows={2} value={formData.improvement} onChange={e => setFormData({...formData, improvement: e.target.value})} placeholder="What can we do better next time?" />
+                  <textarea 
+                    required={!isReadOnly} 
+                    disabled={isReadOnly}
+                    className={`w-full border border-rose-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-80 cursor-not-allowed' : ''}`} 
+                    rows={2} 
+                    value={formData.improvement} 
+                    onChange={e => setFormData({...formData, improvement: e.target.value})} 
+                    placeholder="What can we do better next time?" 
+                  />
                 </div>
               </div>
             )}
 
             {/* Attachment Path */}
-            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment Path (URL or File Path)</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.attachmentPath} onChange={e => setFormData({...formData, attachmentPath: e.target.value})} placeholder="e.g. https://drive.google.com/... or C:\Files\doc.pdf" /></div>
+            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment Path (URL or File Path)</label><input type="text" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.attachmentPath} onChange={e => setFormData({...formData, attachmentPath: e.target.value})} placeholder="e.g. https://drive.google.com/... or C:\Files\doc.pdf" /></div>
 
             {/* Description */}
-            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
+            <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
 
             {/* Buttons */}
             <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
-              <button type="submit" className={`px-6 py-2.5 rounded-lg text-sm font-semibold text-white ${isWonDeal ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
-                {isWonDeal ? '🏆 Save as WON & Create Order' : editingId ? '💾 Update Deal' : '💾 Save Deal'}
-              </button>
+              <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Close</button>
+              {!isReadOnly && (
+                <button type="submit" className={`px-6 py-2.5 rounded-lg text-sm font-semibold text-white ${isWonDeal ? 'bg-emerald-600 hover:bg-emerald-700' : isLostDeal ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                  {isWonDeal ? '🏆 Save as WON & Create Order' : isLostDeal ? '❌ Save as LOST (will lock)' : editingId ? '💾 Update Deal' : '💾 Save Deal'}
+                </button>
+              )}
             </div>
           </form>
         </div>
@@ -327,7 +409,7 @@ export default function DealsPage() {
                       <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{deal.customer?.companyName || 'Unknown'}</div>{deal.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{deal.description}</div>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
                       <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(deal.status)}`}>{deal.status}</span></td>
-                      <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 90 ? 'bg-emerald-500' : deal.probability >= 50 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
+                      <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 90 ? 'bg-emerald-500' : deal.probability >= 50 ? 'bg-amber-500' : deal.probability === 0 ? 'bg-rose-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
                       <td className="px-6 py-4 text-sm text-slate-600">{deal.projectDuration || '-'}</td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
@@ -378,6 +460,13 @@ export default function DealsPage() {
                 </div>
               )}
 
+              {selectedDeal.status === 'LOST' && (
+                <div className="p-4 bg-rose-50 rounded-lg border border-rose-200">
+                  <h4 className="text-xs font-bold text-rose-900 uppercase mb-2">🔒 Archived (Read-Only)</h4>
+                  <p className="text-sm text-rose-800">This deal is locked and cannot be edited. Historical record preserved.</p>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <DetailRow label="Quotation No" value={selectedDeal.quotationNo || 'Not set'} />
                 <DetailRow label="Tender" value={selectedDeal.tender ? '🏛️ Yes' : 'No'} />
@@ -394,7 +483,14 @@ export default function DealsPage() {
             </div>
             <div className="border-t border-slate-200 p-6 flex justify-between">
               <button onClick={() => handleDelete(selectedDeal.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700">🗑️ Delete Deal</button>
-              <div className="flex gap-3"><button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit Status/Details</button><button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button></div>
+              <div className="flex gap-3">
+                {selectedDeal.status !== 'LOST' ? (
+                  <button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit Status/Details</button>
+                ) : (
+                  <span className="px-5 py-2.5 bg-slate-300 text-slate-500 rounded-lg text-sm font-semibold cursor-not-allowed">🔒 Locked</span>
+                )}
+                <button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button>
+              </div>
             </div>
           </div>
         </div>
