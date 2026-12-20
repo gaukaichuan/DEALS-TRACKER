@@ -1,209 +1,272 @@
 'use client';
 import { useState, useEffect } from 'react';
 
+interface Contact {
+  id?: string;
+  name: string;
+  phone: string;
+  email: string;
+  position: string;
+  isPrimary: boolean;
+}
+
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const [form, setForm] = useState({ companyName: '', pic: '', businessPhone: '', address: '', email: '' });
+  const [formData, setFormData] = useState({
+    companyName: '', businessPhone: '', email: '', address: ''
+  });
+  const [contacts, setContacts] = useState<Contact[]>([]);
 
-  useEffect(() => { 
-    fetch('/api/customers').then(res => res.json()).then(setCustomers); 
+  useEffect(() => {
+    fetch('/api/customers')
+      .then(res => res.json())
+      .then(data => { setCustomers(Array.isArray(data) ? data : []); setIsLoading(false); })
+      .catch(err => { console.error(err); setIsLoading(false); });
   }, []);
 
-  const openEdit = (cust: any) => {
-    setEditingId(cust.id);
-    setForm({
-      companyName: cust.companyName,
-      pic: cust.pic,
-      businessPhone: cust.businessPhone,
-      email: cust.email,
-      address: cust.address,
-    });
-    setSelectedCustomer(null);
+  const openNew = () => {
+    setEditingId(null);
+    setFormData({ companyName: '', businessPhone: '', email: '', address: '' });
+    setContacts([{ name: '', phone: '', email: '', position: '', isPrimary: true }]);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openEdit = (customer: any) => {
+    setEditingId(customer.id);
+    setFormData({
+      companyName: customer.companyName || '',
+      businessPhone: customer.businessPhone || '',
+      email: customer.email || '',
+      address: customer.address || ''
+    });
+    if (customer.contacts && customer.contacts.length > 0) {
+      setContacts(customer.contacts);
+    } else {
+      setContacts([{ name: customer.pic || '', phone: customer.businessPhone || '', email: customer.email || '', position: '', isPrimary: true }]);
+    }
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancel = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setFormData({ companyName: '', businessPhone: '', email: '', address: '' });
+    setContacts([]);
+  };
+
+  const addContact = () => {
+    setContacts([...contacts, { name: '', phone: '', email: '', position: '', isPrimary: false }]);
+  };
+
+  const removeContact = (index: number) => {
+    const updated = contacts.filter((_, i) => i !== index);
+    // If we removed the primary, make the first one primary
+    if (!updated.some(c => c.isPrimary) && updated.length > 0) {
+      updated[0].isPrimary = true;
+    }
+    setContacts(updated);
+  };
+
+  const updateContact = (index: number, field: keyof Contact, value: string | boolean) => {
+    const updated = [...contacts];
+    updated[index] = { ...updated[index], [field]: value };
+    // If marking as primary, unmark others
+    if (field === 'isPrimary' && value === true) {
+      updated.forEach((c, i) => { if (i !== index) c.isPrimary = false; });
+    }
+    setContacts(updated);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let res;
-    if (editingId) {
-      res = await fetch(`/api/customers/${editingId}`, { 
-        method: 'PUT', 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: JSON.stringify(form) 
-      });
-    } else {
-      res = await fetch('/api/customers', { 
-        method: 'POST', 
-        headers: { 'Content-Type': 'application/json' }, 
-        body: JSON.stringify(form) 
-      });
+    if (contacts.length === 0 || !contacts.some(c => c.name.trim())) {
+      alert('⚠️ Please add at least one contact with a name.');
+      return;
     }
 
-    if (res.ok) {
-      const updatedCust = await res.json();
-      if (editingId) {
-        setCustomers(customers.map(c => c.id === updatedCust.id ? updatedCust : c));
-      } else {
-        setCustomers([updatedCust, ...customers]);
-      }
-      setShowForm(false);
-      setEditingId(null);
-      setForm({ companyName: '', pic: '', businessPhone: '', address: '', email: '' });
+    const payload = { ...formData, contacts };
+
+    if (editingId) {
+      const res = await fetch(`/api/customers/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) {
+        const u = await res.json();
+        setCustomers(customers.map(c => c.id === u.id ? u : c));
+      } else { alert('Failed to update customer.'); return; }
     } else {
-      alert('Failed to save customer. (Note: Email must be unique.)');
+      const res = await fetch('/api/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) setCustomers([await res.json(), ...customers]);
+      else { alert('Failed to save customer.'); return; }
     }
+    handleCancel();
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this customer?')) return;
+    if (!confirm('Delete this customer? All associated contacts will also be deleted.')) return;
     const res = await fetch(`/api/customers/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setCustomers(customers.filter(c => c.id !== id));
-      setSelectedCustomer(null);
-    } else {
-      alert('Cannot delete: this customer still has linked deals. Delete their deals first.');
-    }
+    if (res.ok) setCustomers(customers.filter(c => c.id !== id));
   };
 
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const Papa = (await import('papaparse')).default;
-    Papa.parse(file, { 
-      header: true, 
-      skipEmptyLines: true, 
-      complete: async (results) => {
-        if (confirm(`Import ${results.data.length} customers?`)) {
-          const res = await fetch('/api/customers/import', { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify({ data: results.data }) 
-          });
-          const result = await res.json();
-          alert(`✅ Success: ${result.success}\n❌ Failed: ${result.failed}\n${result.errors?.slice(0, 5).join('\n') || ''}`);
-          window.location.reload();
-        }
-      }
-    });
-  };
+  if (isLoading) return (<div className="flex flex-col items-center justify-center h-64 gap-3"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-sm text-slate-500">Loading...</p></div>);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
           <p className="text-slate-500 text-sm mt-1">Manage your client database.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/api/templates/customers" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition flex items-center gap-2">📄 Template</a>
-          <a href="/api/customers/export" download="customers.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2">📥 Export</a>
-          <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 cursor-pointer">
-            📤 Import
-            <input type="file" accept=".csv" className="hidden" onChange={handleImport} />
-          </label>
-          <button onClick={() => { setEditingId(null); setShowForm(!showForm); }} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New</button>
+          <a href="/templates/customers_template.xls" download="customers_template.xls" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition">📄 Template</a>
+          <a href="/api/customers/export" download="customers.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
+          <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" /></label>
+          <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Customer</button>
         </div>
       </div>
 
-      {/* Add/Edit Form */}
+      {/* ✅ Form - Only shows when adding/editing, table is hidden */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2 flex items-center gap-2 mb-2">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
+          <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
             <span className="w-1 h-6 bg-blue-600 rounded-full"></span>
-            <h2 className="text-lg font-semibold text-slate-900">{editingId ? 'Edit Customer' : 'Add New Customer'}</h2>
-          </div>
-          <input required placeholder="Company Name" className="border border-slate-300 rounded-lg px-3 py-2 text-sm" value={form.companyName} onChange={e => setForm({...form, companyName: e.target.value})} />
-          <input required placeholder="PIC Name" className="border border-slate-300 rounded-lg px-3 py-2 text-sm" value={form.pic} onChange={e => setForm({...form, pic: e.target.value})} />
-          <input required placeholder="Business Phone" className="border border-slate-300 rounded-lg px-3 py-2 text-sm" value={form.businessPhone} onChange={e => setForm({...form, businessPhone: e.target.value})} />
-          <input required type="email" placeholder="Email" className="border border-slate-300 rounded-lg px-3 py-2 text-sm" value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
-          <input required placeholder="Address" className="border border-slate-300 rounded-lg px-3 py-2 text-sm md:col-span-2" value={form.address} onChange={e => setForm({...form, address: e.target.value})} />
-          <div className="md:col-span-2 flex justify-end gap-3 pt-4 border-t border-slate-100">
-            <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50 transition">Cancel</button>
-            <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition shadow-sm shadow-blue-200">{editingId ? '💾 Update Customer' : '💾 Save Customer'}</button>
-          </div>
-        </form>
-      )}
+            {editingId ? 'Edit Customer' : 'Add New Customer'}
+          </h2>
+          <form onSubmit={handleSubmit} className="space-y-6">
 
-      {/* Customers Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">PIC</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Address</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-slate-100">
-              {customers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-slate-500 text-sm">No customers found. Click "+ New" or "Import" to add your first client.</td>
-                </tr>
-              ) : (
-                customers.map(c => (
-                  <tr key={c.id} className="hover:bg-blue-50 transition-colors cursor-pointer" onClick={() => setSelectedCustomer(c)}>
-                    <td className="px-6 py-4 text-sm font-medium text-slate-900">{c.companyName}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{c.pic}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{c.businessPhone}</td>
-                    <td className="px-6 py-4 text-sm text-blue-600">{c.email}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{c.address}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 🏢 CUSTOMER DETAIL MODAL */}
-      {selectedCustomer && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full">
-            <div className="border-b border-slate-200 p-6 flex justify-between items-start">
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">🏢 {selectedCustomer.companyName}</h2>
-                <p className="text-sm text-slate-500 mt-1">Customer Details</p>
-              </div>
-              <button onClick={() => setSelectedCustomer(null)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">✕</button>
-            </div>
-
-            <div className="p-6 space-y-4">
+            {/* ✅ Section 1: Company Details */}
+            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <h3 className="text-sm font-bold text-slate-700 uppercase mb-3 flex items-center gap-2">
+                <span className="w-1 h-4 bg-blue-600 rounded-full"></span>
+                Company Details
+              </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <DetailRow label="PIC (Person In Contact)" value={selectedCustomer.pic} />
-                <DetailRow label="Business Phone" value={selectedCustomer.businessPhone} />
-                <DetailRow label="Email" value={selectedCustomer.email} />
-                <DetailRow label="Address" value={selectedCustomer.address} />
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Company Name *</label>
+                  <input type="text" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.companyName} onChange={e => setFormData({...formData, companyName: e.target.value})} placeholder="e.g. Acme Corporation" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Business Phone</label>
+                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.businessPhone} onChange={e => setFormData({...formData, businessPhone: e.target.value})} placeholder="+60123456789" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Email *</label>
+                  <input type="email" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="info@company.com" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Address</label>
+                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="KL, Malaysia" />
+                </div>
               </div>
             </div>
 
-            <div className="border-t border-slate-200 p-6 flex justify-between">
-              <button onClick={() => handleDelete(selectedCustomer.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition">🗑️ Delete Customer</button>
-              <div className="flex gap-3">
-                <button onClick={() => openEdit(selectedCustomer)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition">✏️ Edit</button>
-                <button onClick={() => setSelectedCustomer(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Close</button>
+            {/* ✅ Section 2: Contacts (Inline List) */}
+            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
+                  <span className="w-1 h-4 bg-emerald-600 rounded-full"></span>
+                  Contacts ({contacts.length})
+                </h3>
+                <button type="button" onClick={addContact} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition">+ Add Contact</button>
               </div>
+
+              {contacts.length === 0 ? (
+                <div className="text-center py-6 text-slate-400 text-sm">No contacts added yet. Click "+ Add Contact" to add one.</div>
+              ) : (
+                <div className="space-y-3">
+                  {contacts.map((contact, index) => (
+                    <div key={index} className={`p-4 rounded-lg border ${contact.isPrimary ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200'}`}>
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-600">Contact #{index + 1}</span>
+                          {contact.isPrimary && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">⭐ Primary (PIC)</span>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {!contact.isPrimary && (
+                            <button type="button" onClick={() => updateContact(index, 'isPrimary', true)} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Make Primary</button>
+                          )}
+                          <button type="button" onClick={() => removeContact(index)} className="text-xs text-red-600 hover:text-red-800 font-medium">✕ Remove</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Name *</label>
+                          <input type="text" required value={contact.name} onChange={e => updateContact(index, 'name', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="Full name" />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Phone</label>
+                          <input type="text" value={contact.phone} onChange={e => updateContact(index, 'phone', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="+60..." />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Email</label>
+                          <input type="email" value={contact.email} onChange={e => updateContact(index, 'email', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="email@company.com" />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Position</label>
+                          <input type="text" value={contact.position} onChange={e => updateContact(index, 'position', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="e.g. Manager" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <button type="button" onClick={handleCancel} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
+              <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">{editingId ? '💾 Update Customer' : '💾 Save Customer'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ✅ Company List - Only shows when form is NOT open */}
+      {!showForm && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-100">
+              <thead className="bg-slate-50"><tr>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Primary Contact</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Contacts</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Address</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Actions</th>
+              </tr></thead>
+              <tbody className="bg-white divide-y divide-slate-100">
+                {customers.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500">No customers found. Click "+ New Customer" to add one.</td></tr>) : (
+                  customers.map((customer) => (
+                    <tr key={customer.id} className="hover:bg-blue-50 transition">
+                      <td className="px-6 py-4 text-sm font-semibold text-slate-900">{customer.companyName}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{customer.pic || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{customer.businessPhone || '-'}</td>
+                      <td className="px-6 py-4 text-sm"><a href={`mailto:${customer.email}`} className="text-blue-600 hover:underline">{customer.email}</a></td>
+                      <td className="px-6 py-4 text-sm text-slate-600">
+                        {customer.contacts?.length > 0 ? (
+                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">{customer.contacts.length} contact{customer.contacts.length > 1 ? 's' : ''}</span>
+                        ) : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{customer.address || '-'}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex gap-2">
+                          <button onClick={() => openEdit(customer)} className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-semibold hover:bg-blue-100 border border-blue-200">✏️ Edit</button>
+                          <button onClick={() => handleDelete(customer.id)} className="px-3 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-semibold hover:bg-red-100 border border-red-200">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
-      <p className="text-xs text-slate-500 font-semibold uppercase mb-1">{label}</p>
-      <p className="text-sm font-medium text-slate-900">{value || '-'}</p>
     </div>
   );
 }
