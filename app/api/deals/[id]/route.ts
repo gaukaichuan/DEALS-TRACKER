@@ -4,9 +4,9 @@ const prisma = new PrismaClient();
 
 async function generateOrderNumber(customerId: string): Promise<string> {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } });
-  if (!customer) return `ORD-${Date.now()}`;
+  if (!customer) return `ORD-001`;
   const prefix = customer.prefix || 'ORD';
-  const count = await prisma.order.count({ where: { customerId } });
+  const count = await prisma.order.count({ where: { orderNumber: { startsWith: prefix + '-' } } });
   return `${prefix}-${String(count + 1).padStart(3, '0')}`;
 }
 
@@ -25,7 +25,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         openDate: new Date(body.openDate),
         projectStartDate: body.projectStartDate ? new Date(body.projectStartDate) : new Date(body.openDate),
         projectClosedDate: body.projectClosedDate ? new Date(body.projectClosedDate) : null,
-        projectDuration: body.projectDuration || null,
+        projectDuration: body.projectDuration ? parseInt(body.projectDuration) : null,
         lastMutationDate: new Date(),
         probability: parseInt(body.probability) || 0,
         estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
@@ -42,7 +42,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       include: { customer: true },
     });
 
-    // ✅ Safety net added here
     let autoOrderCreated = false;
     let autoOrderUpdated = false;
     try {
