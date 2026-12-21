@@ -17,20 +17,21 @@ export default function CustomersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    companyName: '', prefix: '', businessPhone: '', email: '', address: ''
+    companyName: '', prefix: '', businessPhone: '', role: '', address: ''
   });
   const [contacts, setContacts] = useState<Contact[]>([]);
 
   useEffect(() => {
     fetch('/api/customers')
       .then(res => res.json())
-      .then(data => { setCustomers(Array.isArray(data) ? data : []); setIsLoading(false); })
-      .catch(err => { console.error(err); setIsLoading(false); });
+      .then(data => setCustomers(Array.isArray(data) ? data : []))
+      .catch(console.error)
+      .finally(() => setIsLoading(false));
   }, []);
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({ companyName: '', prefix: '', businessPhone: '', email: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '' });
     setContacts([{ name: '', phone: '', email: '', position: '', isPrimary: true }]);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -42,13 +43,13 @@ export default function CustomersPage() {
       companyName: customer.companyName || '',
       prefix: customer.prefix || '',
       businessPhone: customer.businessPhone || '',
-      email: customer.email || '',
+      role: customer.role || '',
       address: customer.address || ''
     });
     if (customer.contacts && customer.contacts.length > 0) {
       setContacts(customer.contacts);
     } else {
-      setContacts([{ name: customer.pic || '', phone: customer.businessPhone || '', email: customer.email || '', position: '', isPrimary: true }]);
+      setContacts([{ name: customer.pic || '', phone: customer.businessPhone || '', email: '', position: customer.role || '', isPrimary: true }]);
     }
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -57,7 +58,7 @@ export default function CustomersPage() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
-    setFormData({ companyName: '', prefix: '', businessPhone: '', email: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '' });
     setContacts([]);
   };
 
@@ -113,7 +114,6 @@ export default function CustomersPage() {
           <p className="text-slate-500 text-sm mt-1">Manage your client database.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/templates/customers_template.xls" download="customers_template.xls" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition">📄 Template</a>
           <a href="/api/customers/export" download="customers.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
           <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Customer</button>
         </div>
@@ -147,8 +147,8 @@ export default function CustomersPage() {
                   <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.businessPhone} onChange={e => setFormData({...formData, businessPhone: e.target.value})} placeholder="+60123456789" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase">Email *</label>
-                  <input type="email" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="info@company.com" />
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Role of PIC</label>
+                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} placeholder="e.g. Procurement Manager" />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Address</label>
@@ -210,8 +210,8 @@ export default function CustomersPage() {
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Prefix</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Primary Contact</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Role of PIC</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Contacts</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Actions</th>
               </tr></thead>
@@ -222,8 +222,8 @@ export default function CustomersPage() {
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">{customer.companyName}</td>
                       <td className="px-6 py-4 text-sm font-mono font-bold text-slate-700">{customer.prefix || <span className="text-slate-400">-</span>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.pic || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{customer.role || '-'}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.businessPhone || '-'}</td>
-                      <td className="px-6 py-4 text-sm"><a href={`mailto:${customer.email}`} className="text-blue-600 hover:underline">{customer.email}</a></td>
                       <td className="px-6 py-4 text-sm text-slate-600">
                         {customer.contacts?.length > 0 ? (<span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">{customer.contacts.length} contact{customer.contacts.length > 1 ? 's' : ''}</span>) : '-'}
                       </td>
