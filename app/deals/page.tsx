@@ -12,7 +12,6 @@ export default function DealsPage() {
 
   const todayStr = new Date().toISOString().split('T')[0];
 
-  // ✅ Changed default probability from '5' to '1'
   const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
     projectDuration: '', probability: '1', estimatedRevenue: '', quotationSent: false, tender: false,
@@ -141,7 +140,9 @@ export default function DealsPage() {
 
   const isWonDeal = formData.probability === '100';
   const isLostDeal = formData.probability === '0';
-  const isReadOnly = Boolean(editingId && originalStatus === 'LOST');
+  
+  // ✅ Updated: Lock if deal was originally saved as LOST (0%) or WON (100%)
+  const isReadOnly = Boolean(editingId && (originalStatus === 'LOST' || originalStatus === 'WON'));
 
   return (
     <div className="space-y-6">
@@ -165,16 +166,27 @@ export default function DealsPage() {
       </div>
 
       {showForm && (
-        <div className={`bg-white rounded-xl border shadow-lg p-6 ${isReadOnly ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'}`}>
+        <div className={`bg-white rounded-xl border shadow-lg p-6 ${isReadOnly ? 'border-slate-300 bg-slate-50/50' : 'border-slate-200'}`}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Deal' : 'Add New Deal'}</h2>
-            {isReadOnly && (<span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300">🔒 READ-ONLY (Archived Lost Deal)</span>)}
+            {isReadOnly && (
+              <span className={`px-3 py-1 rounded-full text-xs font-bold border ${originalStatus === 'WON' ? 'bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-rose-100 text-rose-700 border-rose-300'}`}>
+                🔒 READ-ONLY ({originalStatus === 'WON' ? 'Won Deal' : 'Lost Deal'})
+              </span>
+            )}
           </div>
 
           {isReadOnly && (
-            <div className="mb-4 p-3 bg-rose-100 border border-rose-300 rounded-lg flex items-start gap-3">
+            <div className={`mb-4 p-3 rounded-lg flex items-start gap-3 ${originalStatus === 'WON' ? 'bg-emerald-100 border border-emerald-300' : 'bg-rose-100 border border-rose-300'}`}>
               <span className="text-xl">🔒</span>
-              <div><p className="text-sm font-semibold text-rose-900">This deal is marked as LOST and is locked for editing.</p><p className="text-xs text-rose-700 mt-1">Lost deals are archived as-is to preserve historical accuracy.</p></div>
+              <div>
+                <p className={`text-sm font-semibold ${originalStatus === 'WON' ? 'text-emerald-900' : 'text-rose-900'}`}>
+                  This deal is {originalStatus === 'WON' ? 'WON (100%)' : 'LOST (0%)'} and is locked for editing.
+                </p>
+                <p className={`text-xs mt-1 ${originalStatus === 'WON' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {originalStatus === 'WON' ? 'Won deals are archived as-is to preserve order records.' : 'Lost deals are archived as-is to preserve historical accuracy.'}
+                </p>
+              </div>
             </div>
           )}
 
@@ -229,7 +241,6 @@ export default function DealsPage() {
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
               <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
                 <option value="0">0% - ❌ Deal Lost (locks record)</option>
-                {/* ✅ Added 1% - New lead */}
                 <option value="1">1% - New lead</option>
                 <option value="5">5% - Received pre-screening / RFI</option>
                 <option value="10">10% - Market survey</option>
@@ -319,7 +330,16 @@ export default function DealsPage() {
                 </div>
               )}
               {selectedDeal.status === 'WON' && (<div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200"><h4 className="text-xs font-bold text-emerald-900 uppercase mb-2">🏆 Order Auto-Created</h4><p className="text-sm text-emerald-800">This deal has been automatically copied to the <strong>Orders</strong> module.</p></div>)}
-              {selectedDeal.status === 'LOST' && (<div className="p-4 bg-rose-50 rounded-lg border border-rose-200"><h4 className="text-xs font-bold text-rose-900 uppercase mb-2">🔒 Archived (Read-Only)</h4><p className="text-sm text-rose-800">This deal is locked and cannot be edited. Historical record preserved.</p></div>)}
+              {(selectedDeal.status === 'LOST' || selectedDeal.status === 'WON') && (
+                <div className={`p-4 rounded-lg border ${selectedDeal.status === 'WON' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
+                  <h4 className={`text-xs font-bold uppercase mb-2 ${selectedDeal.status === 'WON' ? 'text-emerald-900' : 'text-rose-900'}`}>
+                    🔒 Archived (Read-Only)
+                  </h4>
+                  <p className={`text-sm ${selectedDeal.status === 'WON' ? 'text-emerald-800' : 'text-rose-800'}`}>
+                    This deal is locked and cannot be edited. Historical record preserved.
+                  </p>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
                 <DetailRow label="Quotation No" value={selectedDeal.quotationNo || 'Not set'} />
                 <DetailRow label="Tender" value={selectedDeal.tender ? '🏛️ Yes' : 'No'} />
@@ -337,7 +357,11 @@ export default function DealsPage() {
             <div className="shrink-0 border-t border-slate-200 p-6 flex justify-between bg-white rounded-b-2xl">
               <button onClick={() => handleDelete(selectedDeal.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700">🗑️ Delete Deal</button>
               <div className="flex gap-3">
-                {selectedDeal.status !== 'LOST' ? (<button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit Status/Details</button>) : (<span className="px-5 py-2.5 bg-slate-300 text-slate-500 rounded-lg text-sm font-semibold cursor-not-allowed">🔒 Locked</span>)}
+                {(selectedDeal.status !== 'LOST' && selectedDeal.status !== 'WON') ? (
+                  <button onClick={() => openEdit(selectedDeal)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit Status/Details</button>
+                ) : (
+                  <span className="px-5 py-2.5 bg-slate-300 text-slate-500 rounded-lg text-sm font-semibold cursor-not-allowed">🔒 Locked</span>
+                )}
                 <button onClick={() => setSelectedDeal(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button>
               </div>
             </div>
