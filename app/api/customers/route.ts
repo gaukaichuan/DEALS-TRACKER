@@ -15,13 +15,12 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const body = await request.json();
   const contacts = body.contacts || [];
-
-  // First contact becomes the primary PIC
   const primaryContact = contacts.find((c: any) => c.isPrimary) || contacts[0];
 
   const customer = await prisma.customer.create({
     data: {
       companyName: body.companyName,
+      prefix: body.prefix || null,
       pic: primaryContact?.name || body.pic || '',
       businessPhone: body.businessPhone || primaryContact?.phone || '',
       email: body.email,
