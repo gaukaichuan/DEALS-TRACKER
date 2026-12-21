@@ -6,9 +6,13 @@ export const dynamic = 'force-dynamic';
 
 async function generateOrderNumber(customerId: string): Promise<string> {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } });
-  if (!customer) return `ORD-${Date.now()}`;
+  if (!customer) return `ORD-001`;
+
   const prefix = customer.prefix || 'ORD';
-  const count = await prisma.order.count({ where: { customerId } });
+  const count = await prisma.order.count({
+    where: { orderNumber: { startsWith: prefix + '-' } }
+  });
+
   return `${prefix}-${String(count + 1).padStart(3, '0')}`;
 }
 
@@ -20,7 +24,6 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const body = await request.json();
   
-  // Auto-generate orderNumber if not provided
   let orderNumber = body.orderNumber || null;
   if (!orderNumber && body.customerId) {
     orderNumber = await generateOrderNumber(body.customerId);
