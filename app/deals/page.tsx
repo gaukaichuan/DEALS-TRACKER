@@ -12,9 +12,10 @@ export default function DealsPage() {
 
   const todayStr = new Date().toISOString().split('T')[0];
 
+  // ✅ Changed default probability from '5' to '1'
   const defaultForm = {
     customerId: '', openDate: todayStr, projectStartDate: '', projectClosedDate: '',
-    projectDuration: '', probability: '5', estimatedRevenue: '', quotationSent: false, tender: false,
+    projectDuration: '', probability: '1', estimatedRevenue: '', quotationSent: false, tender: false,
     agent: '', partner: '', description: '',
     quotationNo: '', attachmentPath: '',
     status: 'OPEN', reason: '', improvement: ''
@@ -191,7 +192,6 @@ export default function DealsPage() {
                 <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date *</label><input type="date" required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} /></div>
                 <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
                 
-                {/* ✅ Project Duration Dropdown (1-12 Months) */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration (Months) *</label>
                   <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})}>
@@ -229,6 +229,8 @@ export default function DealsPage() {
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
               <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
                 <option value="0">0% - ❌ Deal Lost (locks record)</option>
+                {/* ✅ Added 1% - New lead */}
+                <option value="1">1% - New lead</option>
                 <option value="5">5% - Received pre-screening / RFI</option>
                 <option value="10">10% - Market survey</option>
                 <option value="25">25% - RFQ / tender (ITB)</option>
