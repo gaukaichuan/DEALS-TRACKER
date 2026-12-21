@@ -4,7 +4,6 @@ const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
-// Helper: generate next order number using customer prefix
 async function generateOrderNumber(customerId: string): Promise<string> {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } });
   if (!customer) return `ORD-${Date.now()}`;
@@ -20,7 +19,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
+  let finalStatus = body.status || 'OPEN';
+  if (parseInt(body.probability) === 100) finalStatus = 'WON';
+  else if (parseInt(body.probability) === 0) finalStatus = 'LOST';
 
   const deal = await prisma.deal.create({
     data: {
@@ -46,25 +47,30 @@ export async function POST(request: NextRequest) {
     include: { customer: true }
   });
 
+  // ✅ Safety net added here
   let autoOrderCreated = false;
-  if (deal.probability === 100) {
-    const orderNumber = await generateOrderNumber(deal.customerId);
-    await prisma.order.create({
-      data: {
-        dealId: deal.id,
-        customerId: deal.customerId,
-        orderNumber,
-        openDate: deal.openDate,
-        closedDate: deal.projectClosedDate || new Date(),
-        probability: 100,
-        totalValue: deal.estimatedRevenue,
-        agent: deal.agent,
-        partner: deal.partner,
-        description: deal.description || `Order from deal ${deal.quotationNo || deal.id}`,
-        attachmentName: deal.attachmentPath || null,
-      }
-    });
-    autoOrderCreated = true;
+  try {
+    if (deal.probability === 100 || deal.status === 'WON') {
+      const orderNumber = await generateOrderNumber(deal.customerId);
+      await prisma.order.create({
+        data: {
+          dealId: deal.id,
+          customerId: deal.customerId,
+          orderNumber,
+          openDate: deal.openDate,
+          closedDate: deal.projectClosedDate || new Date(),
+          probability: 100,
+          totalValue: deal.estimatedRevenue,
+          agent: deal.agent,
+          partner: deal.partner,
+          description: deal.description || `Order from deal ${deal.quotationNo || deal.id}`,
+          attachmentName: deal.attachmentPath || null,
+        }
+      });
+      autoOrderCreated = true;
+    }
+  } catch (e) {
+    console.error("Order creation skipped/failed, but deal saved:", e);
   }
 
   return NextResponse.json({ ...deal, autoOrderCreated }, { status: 201 });
