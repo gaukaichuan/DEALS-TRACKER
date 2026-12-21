@@ -37,6 +37,19 @@ export default function OrdersPage() {
     }
   };
 
+  // ✅ Auto-fetch next order number when customer changes
+  const handleCustomerChange = async (customerId: string) => {
+    const newData = { ...formData, customerId };
+    if (customerId && !editingId) {
+      try {
+        const res = await fetch(`/api/orders/next-number?customerId=${customerId}`);
+        const data = await res.json();
+        if (data.orderNumber) newData.orderNumber = data.orderNumber;
+      } catch (e) { console.error(e); }
+    }
+    setFormData(newData);
+  };
+
   const openEdit = (order: any) => {
     setEditingId(order.id);
     setFormData({
@@ -45,6 +58,13 @@ export default function OrdersPage() {
       description: order.description || '', orderNumber: order.orderNumber || '', attachmentName: order.attachmentName || '', attachmentData: order.attachmentData || '',
     });
     setSelectedOrder(null); setShowForm(true); window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openNew = () => {
+    setEditingId(null);
+    setFormData({ customerId: '', openDate: '', closedDate: '', probability: '100', totalValue: '', description: '', orderNumber: '', attachmentName: '', attachmentData: '' });
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,7 +120,7 @@ export default function OrdersPage() {
         <div className="flex flex-wrap gap-2">
           <a href="/api/orders/export" download="orders.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
           <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
-          <button onClick={() => { setEditingId(null); setShowForm(!showForm); }} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Order</button>
+          <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Order</button>
         </div>
       </div>
 
@@ -115,14 +135,16 @@ export default function OrdersPage() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2"><span className="w-1 h-6 bg-blue-600 rounded-full"></span>{editingId ? 'Edit Order' : 'Add New Order'}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer</label>
-              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
-                <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}</option>)}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Customer *</label>
+              <select required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.customerId} onChange={e => handleCustomerChange(e.target.value)}>
+                <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}{c.prefix ? ` (${c.prefix})` : ''}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Order Number</label><input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.orderNumber} onChange={e => setFormData({...formData, orderNumber: e.target.value})} placeholder="e.g. ORD-2024-001" /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Open Date</label><input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} /></div>
-            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.closedDate} onChange={e => setFormData({...formData, closedDate: e.target.value})} /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Order Number <span className="text-slate-400 normal-case">(auto from prefix)</span></label>
+              <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono font-bold" value={formData.orderNumber} onChange={e => setFormData({...formData, orderNumber: e.target.value})} placeholder="Auto-generated from customer prefix" />
+            </div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Open Date</label><input type="date" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.openDate} onChange={e => setFormData({...formData, openDate: e.target.value})} /></div>
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Closed Date</label><input type="date" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.closedDate} onChange={e => setFormData({...formData, closedDate: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Total Value (RM)</label><input type="number" min="0" step="0.01" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.totalValue} onChange={e => setFormData({...formData, totalValue: e.target.value})} /></div>
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Attachment</label><input type="file" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" onChange={handleFileChange} />{formData.attachmentName && <p className="text-xs text-emerald-600 mt-1">✅ {formData.attachmentName}</p>}</div>
             <div className="space-y-1.5 md:col-span-2"><label className="text-xs font-semibold text-slate-500 uppercase">Description</label><textarea className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm resize-none" rows={3} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} /></div>
@@ -150,7 +172,7 @@ export default function OrdersPage() {
                 orders.map((order) => (
                   <tr key={order.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedOrder(order)}>
                     <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{order.customer?.companyName || 'Unknown'}</div>{order.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{order.description}</div>}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600 font-medium">{order.orderNumber || '-'}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono font-bold">{order.orderNumber || '-'}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(order.openDate, order.closedDate)}</td>
                     <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(order.totalValue).toLocaleString()}</td>
                     <td className="px-6 py-4 text-sm">{order.attachmentName ? <a href={order.attachmentData} download={order.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline">📎 {order.attachmentName.length > 15 ? order.attachmentName.substring(0,15)+'...' : order.attachmentName}</a> : <span className="text-slate-400">-</span>}</td>
@@ -163,15 +185,14 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* DETAIL MODAL */}
       {selectedOrder && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full my-8">
-            <div className="border-b border-slate-200 p-6 flex justify-between items-start">
-              <div><h2 className="text-2xl font-bold text-slate-900">📦 {selectedOrder.customer?.companyName || 'Unknown'}</h2><p className="text-sm text-slate-500 mt-1">Order Details</p></div>
-              <button onClick={() => setSelectedOrder(null)} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col">
+            <div className="shrink-0 border-b border-slate-200 p-6 flex justify-between items-start bg-white rounded-t-2xl">
+              <div><h2 className="text-2xl font-bold text-slate-900">📦 {selectedOrder.customer?.companyName || 'Unknown'}</h2><p className="text-sm text-slate-500 mt-1">Order #{selectedOrder.orderNumber || 'N/A'}</p></div>
+              <button onClick={() => setSelectedOrder(null)} className="w-10 h-10 shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">✕</button>
             </div>
-            <div className="p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <MetricBox label="Total Value" value={`RM ${Number(selectedOrder.totalValue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Order Number" value={selectedOrder.orderNumber || 'N/A'} color="text-blue-600" />
@@ -183,9 +204,9 @@ export default function OrdersPage() {
                 <DetailRow label="Closed Date" value={selectedOrder.closedDate ? new Date(selectedOrder.closedDate).toLocaleDateString() : 'Not closed yet'} />
               </div>
               {selectedOrder.description && <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Description</h4><p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedOrder.description}</p></div>}
-              <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedOrder.attachmentName ? (<a href={selectedOrder.attachmentData} download={selectedOrder.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedOrder.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached. Click Edit to upload.</p>)}</div>
+              <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedOrder.attachmentName ? (<a href={selectedOrder.attachmentData} download={selectedOrder.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedOrder.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached.</p>)}</div>
             </div>
-            <div className="border-t border-slate-200 p-6 flex justify-between">
+            <div className="shrink-0 border-t border-slate-200 p-6 flex justify-between bg-white rounded-b-2xl">
               <button onClick={() => handleDelete(selectedOrder.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700">🗑️ Delete Order</button>
               <div className="flex gap-3"><button onClick={() => openEdit(selectedOrder)} className="px-5 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">✏️ Edit</button><button onClick={() => setSelectedOrder(null)} className="px-5 py-2.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold hover:bg-slate-300">Close</button></div>
             </div>
