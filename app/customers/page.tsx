@@ -17,7 +17,7 @@ export default function CustomersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    companyName: '', businessPhone: '', email: '', address: ''
+    companyName: '', prefix: '', businessPhone: '', email: '', address: ''
   });
   const [contacts, setContacts] = useState<Contact[]>([]);
 
@@ -30,7 +30,7 @@ export default function CustomersPage() {
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({ companyName: '', businessPhone: '', email: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', email: '', address: '' });
     setContacts([{ name: '', phone: '', email: '', position: '', isPrimary: true }]);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -40,6 +40,7 @@ export default function CustomersPage() {
     setEditingId(customer.id);
     setFormData({
       companyName: customer.companyName || '',
+      prefix: customer.prefix || '',
       businessPhone: customer.businessPhone || '',
       email: customer.email || '',
       address: customer.address || ''
@@ -56,27 +57,21 @@ export default function CustomersPage() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
-    setFormData({ companyName: '', businessPhone: '', email: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', email: '', address: '' });
     setContacts([]);
   };
 
-  const addContact = () => {
-    setContacts([...contacts, { name: '', phone: '', email: '', position: '', isPrimary: false }]);
-  };
+  const addContact = () => setContacts([...contacts, { name: '', phone: '', email: '', position: '', isPrimary: false }]);
 
   const removeContact = (index: number) => {
     const updated = contacts.filter((_, i) => i !== index);
-    // If we removed the primary, make the first one primary
-    if (!updated.some(c => c.isPrimary) && updated.length > 0) {
-      updated[0].isPrimary = true;
-    }
+    if (!updated.some(c => c.isPrimary) && updated.length > 0) updated[0].isPrimary = true;
     setContacts(updated);
   };
 
   const updateContact = (index: number, field: keyof Contact, value: string | boolean) => {
     const updated = [...contacts];
     updated[index] = { ...updated[index], [field]: value };
-    // If marking as primary, unmark others
     if (field === 'isPrimary' && value === true) {
       updated.forEach((c, i) => { if (i !== index) c.isPrimary = false; });
     }
@@ -89,15 +84,11 @@ export default function CustomersPage() {
       alert('⚠️ Please add at least one contact with a name.');
       return;
     }
-
     const payload = { ...formData, contacts };
-
     if (editingId) {
       const res = await fetch(`/api/customers/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (res.ok) {
-        const u = await res.json();
-        setCustomers(customers.map(c => c.id === u.id ? u : c));
-      } else { alert('Failed to update customer.'); return; }
+      if (res.ok) { const u = await res.json(); setCustomers(customers.map(c => c.id === u.id ? u : c)); }
+      else { alert('Failed to update customer.'); return; }
     } else {
       const res = await fetch('/api/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) setCustomers([await res.json(), ...customers]);
@@ -107,7 +98,7 @@ export default function CustomersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this customer? All associated contacts will also be deleted.')) return;
+    if (!confirm('Delete this customer?')) return;
     const res = await fetch(`/api/customers/${id}`, { method: 'DELETE' });
     if (res.ok) setCustomers(customers.filter(c => c.id !== id));
   };
@@ -124,12 +115,10 @@ export default function CustomersPage() {
         <div className="flex flex-wrap gap-2">
           <a href="/templates/customers_template.xls" download="customers_template.xls" className="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-300 transition">📄 Template</a>
           <a href="/api/customers/export" download="customers.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
-          <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" /></label>
           <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Customer</button>
         </div>
       </div>
 
-      {/* ✅ Form - Only shows when adding/editing, table is hidden */}
       {showForm && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6">
           <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -138,7 +127,7 @@ export default function CustomersPage() {
           </h2>
           <form onSubmit={handleSubmit} className="space-y-6">
 
-            {/* ✅ Section 1: Company Details */}
+            {/* Section 1: Company Details */}
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
               <h3 className="text-sm font-bold text-slate-700 uppercase mb-3 flex items-center gap-2">
                 <span className="w-1 h-4 bg-blue-600 rounded-full"></span>
@@ -150,6 +139,10 @@ export default function CustomersPage() {
                   <input type="text" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.companyName} onChange={e => setFormData({...formData, companyName: e.target.value})} placeholder="e.g. Acme Corporation" />
                 </div>
                 <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Prefix <span className="text-slate-400 normal-case">(for Order No auto-gen)</span></label>
+                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white font-mono" value={formData.prefix} onChange={e => setFormData({...formData, prefix: e.target.value.toUpperCase()})} placeholder="e.g. ACM" maxLength={10} />
+                </div>
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Business Phone</label>
                   <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.businessPhone} onChange={e => setFormData({...formData, businessPhone: e.target.value})} placeholder="+60123456789" />
                 </div>
@@ -157,14 +150,14 @@ export default function CustomersPage() {
                   <label className="text-xs font-semibold text-slate-500 uppercase">Email *</label>
                   <input type="email" required className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="info@company.com" />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 md:col-span-2">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Address</label>
                   <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="KL, Malaysia" />
                 </div>
               </div>
             </div>
 
-            {/* ✅ Section 2: Contacts (Inline List) */}
+            {/* Section 2: Contacts */}
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
@@ -173,7 +166,6 @@ export default function CustomersPage() {
                 </h3>
                 <button type="button" onClick={addContact} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition">+ Add Contact</button>
               </div>
-
               {contacts.length === 0 ? (
                 <div className="text-center py-6 text-slate-400 text-sm">No contacts added yet. Click "+ Add Contact" to add one.</div>
               ) : (
@@ -186,29 +178,15 @@ export default function CustomersPage() {
                           {contact.isPrimary && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">⭐ Primary (PIC)</span>}
                         </div>
                         <div className="flex items-center gap-2">
-                          {!contact.isPrimary && (
-                            <button type="button" onClick={() => updateContact(index, 'isPrimary', true)} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Make Primary</button>
-                          )}
+                          {!contact.isPrimary && <button type="button" onClick={() => updateContact(index, 'isPrimary', true)} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Make Primary</button>}
                           <button type="button" onClick={() => removeContact(index)} className="text-xs text-red-600 hover:text-red-800 font-medium">✕ Remove</button>
                         </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                        <div>
-                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Name *</label>
-                          <input type="text" required value={contact.name} onChange={e => updateContact(index, 'name', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="Full name" />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Phone</label>
-                          <input type="text" value={contact.phone} onChange={e => updateContact(index, 'phone', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="+60..." />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Email</label>
-                          <input type="email" value={contact.email} onChange={e => updateContact(index, 'email', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="email@company.com" />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-semibold text-slate-500 uppercase">Position</label>
-                          <input type="text" value={contact.position} onChange={e => updateContact(index, 'position', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="e.g. Manager" />
-                        </div>
+                        <div><label className="text-[10px] font-semibold text-slate-500 uppercase">Name *</label><input type="text" required value={contact.name} onChange={e => updateContact(index, 'name', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="Full name" /></div>
+                        <div><label className="text-[10px] font-semibold text-slate-500 uppercase">Phone</label><input type="text" value={contact.phone} onChange={e => updateContact(index, 'phone', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="+60..." /></div>
+                        <div><label className="text-[10px] font-semibold text-slate-500 uppercase">Email</label><input type="email" value={contact.email} onChange={e => updateContact(index, 'email', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="email@company.com" /></div>
+                        <div><label className="text-[10px] font-semibold text-slate-500 uppercase">Position</label><input type="text" value={contact.position} onChange={e => updateContact(index, 'position', e.target.value)} className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white" placeholder="e.g. Manager" /></div>
                       </div>
                     </div>
                   ))}
@@ -216,7 +194,6 @@ export default function CustomersPage() {
               )}
             </div>
 
-            {/* Buttons */}
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
               <button type="button" onClick={handleCancel} className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-50">Cancel</button>
               <button type="submit" className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">{editingId ? '💾 Update Customer' : '💾 Save Customer'}</button>
@@ -225,18 +202,17 @@ export default function CustomersPage() {
         </div>
       )}
 
-      {/* ✅ Company List - Only shows when form is NOT open */}
       {!showForm && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50"><tr>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Prefix</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Primary Contact</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Phone</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Email</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Contacts</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Address</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Actions</th>
               </tr></thead>
               <tbody className="bg-white divide-y divide-slate-100">
@@ -244,15 +220,13 @@ export default function CustomersPage() {
                   customers.map((customer) => (
                     <tr key={customer.id} className="hover:bg-blue-50 transition">
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">{customer.companyName}</td>
+                      <td className="px-6 py-4 text-sm font-mono font-bold text-slate-700">{customer.prefix || <span className="text-slate-400">-</span>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.pic || '-'}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.businessPhone || '-'}</td>
                       <td className="px-6 py-4 text-sm"><a href={`mailto:${customer.email}`} className="text-blue-600 hover:underline">{customer.email}</a></td>
                       <td className="px-6 py-4 text-sm text-slate-600">
-                        {customer.contacts?.length > 0 ? (
-                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">{customer.contacts.length} contact{customer.contacts.length > 1 ? 's' : ''}</span>
-                        ) : '-'}
+                        {customer.contacts?.length > 0 ? (<span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">{customer.contacts.length} contact{customer.contacts.length > 1 ? 's' : ''}</span>) : '-'}
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{customer.address || '-'}</td>
                       <td className="px-6 py-4">
                         <div className="flex gap-2">
                           <button onClick={() => openEdit(customer)} className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-semibold hover:bg-blue-100 border border-blue-200">✏️ Edit</button>
