@@ -56,8 +56,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
               openDate: updated.openDate,
               closedDate: updated.projectClosedDate || new Date(),
               totalValue: updated.estimatedRevenue,
-              agent: updated.agent,
-              partner: updated.partner,
+              agent: updated.agent,        // ✅ Copied from deal
+              partner: updated.partner,    // ✅ Copied from deal
               description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
               attachmentName: updated.attachmentPath || null,
             }
@@ -74,8 +74,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
               closedDate: updated.projectClosedDate || new Date(),
               probability: 100,
               totalValue: updated.estimatedRevenue,
-              agent: updated.agent,
-              partner: updated.partner,
+              agent: updated.agent,        // ✅ Copied from deal
+              partner: updated.partner,    // ✅ Copied from deal
               description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
               attachmentName: updated.attachmentPath || null,
             }
