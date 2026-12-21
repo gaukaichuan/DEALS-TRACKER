@@ -228,7 +228,14 @@ export default function DealsPage() {
 
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Probability / Stage</label>
               <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-bold ${isReadOnly ? 'opacity-60 cursor-not-allowed bg-slate-100' : ''}`} value={formData.probability} onChange={e => handleProbabilityChange(e.target.value)}>
-                <option value="0">0% - ❌ Deal Lost (locks record)</option><option value="5">5% - Received pre-screening / RFI</option><option value="10">10% - Market survey</option><option value="25">25% - RFQ / tender (ITB)</option><option value="50">50% - Technical clarification</option><option value="75">75% - Techno-com</option><option value="90">90% - Commercial negotiation</option><option value="100">100% - 🏆 Deal Won (auto-create Order)</option>
+                <option value="0">0% - ❌ Deal Lost (locks record)</option>
+                <option value="5">5% - Received pre-screening / RFI</option>
+                <option value="10">10% - Market survey</option>
+                <option value="25">25% - RFQ / tender (ITB)</option>
+                <option value="50">50% - Technical clarification</option>
+                <option value="75">75% - Techno-com</option>
+                <option value="90">90% - Verbal confirmation</option>
+                <option value="100">100% - 🏆 Deal Won (auto-create Order)</option>
               </select>
             </div>
 
