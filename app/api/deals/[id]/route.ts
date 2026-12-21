@@ -13,7 +13,9 @@ async function generateOrderNumber(customerId: string): Promise<string> {
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const body = await request.json();
-    const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
+    let finalStatus = body.status || 'OPEN';
+    if (parseInt(body.probability) === 100) finalStatus = 'WON';
+    else if (parseInt(body.probability) === 0) finalStatus = 'LOST';
 
     const updated = await prisma.deal.update({
       where: { id: params.id },
@@ -40,45 +42,50 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       include: { customer: true },
     });
 
+    // ✅ Safety net added here
     let autoOrderCreated = false;
     let autoOrderUpdated = false;
-    if (updated.probability === 100) {
-      const existingOrder = await prisma.order.findUnique({ where: { dealId: updated.id } });
-      if (existingOrder) {
-        await prisma.order.update({
-          where: { dealId: updated.id },
-          data: {
-            customerId: updated.customerId,
-            orderNumber: existingOrder.orderNumber,
-            openDate: updated.openDate,
-            closedDate: updated.projectClosedDate || new Date(),
-            totalValue: updated.estimatedRevenue,
-            agent: updated.agent,
-            partner: updated.partner,
-            description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
-            attachmentName: updated.attachmentPath || null,
-          }
-        });
-        autoOrderUpdated = true;
-      } else {
-        const orderNumber = await generateOrderNumber(updated.customerId);
-        await prisma.order.create({
-          data: {
-            dealId: updated.id,
-            customerId: updated.customerId,
-            orderNumber,
-            openDate: updated.openDate,
-            closedDate: updated.projectClosedDate || new Date(),
-            probability: 100,
-            totalValue: updated.estimatedRevenue,
-            agent: updated.agent,
-            partner: updated.partner,
-            description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
-            attachmentName: updated.attachmentPath || null,
-          }
-        });
-        autoOrderCreated = true;
+    try {
+      if (updated.probability === 100 || updated.status === 'WON') {
+        const existingOrder = await prisma.order.findUnique({ where: { dealId: updated.id } });
+        if (existingOrder) {
+          await prisma.order.update({
+            where: { dealId: updated.id },
+            data: {
+              customerId: updated.customerId,
+              orderNumber: existingOrder.orderNumber,
+              openDate: updated.openDate,
+              closedDate: updated.projectClosedDate || new Date(),
+              totalValue: updated.estimatedRevenue,
+              agent: updated.agent,
+              partner: updated.partner,
+              description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
+              attachmentName: updated.attachmentPath || null,
+            }
+          });
+          autoOrderUpdated = true;
+        } else {
+          const orderNumber = await generateOrderNumber(updated.customerId);
+          await prisma.order.create({
+            data: {
+              dealId: updated.id,
+              customerId: updated.customerId,
+              orderNumber,
+              openDate: updated.openDate,
+              closedDate: updated.projectClosedDate || new Date(),
+              probability: 100,
+              totalValue: updated.estimatedRevenue,
+              agent: updated.agent,
+              partner: updated.partner,
+              description: updated.description || `Order from deal ${updated.quotationNo || updated.id}`,
+              attachmentName: updated.attachmentPath || null,
+            }
+          });
+          autoOrderCreated = true;
+        }
       }
+    } catch (e) {
+      console.error("Order update/creation skipped/failed:", e);
     }
 
     return NextResponse.json({ ...updated, autoOrderCreated, autoOrderUpdated });
