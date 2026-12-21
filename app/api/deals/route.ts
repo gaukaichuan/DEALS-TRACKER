@@ -4,6 +4,15 @@ const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
+// Helper: generate next order number using customer prefix
+async function generateOrderNumber(customerId: string): Promise<string> {
+  const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+  if (!customer) return `ORD-${Date.now()}`;
+  const prefix = customer.prefix || 'ORD';
+  const count = await prisma.order.count({ where: { customerId } });
+  return `${prefix}-${String(count + 1).padStart(3, '0')}`;
+}
+
 export async function GET() {
   const deals = await prisma.deal.findMany({ include: { customer: true }, orderBy: { createdAt: 'desc' } });
   return NextResponse.json(deals);
@@ -11,11 +20,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  
-  // Force status based on probability
-  let finalStatus = body.status || 'OPEN';
-  if (parseInt(body.probability) === 100) finalStatus = 'WON';
-  else if (parseInt(body.probability) === 0) finalStatus = 'LOST';
+  const finalStatus = parseInt(body.probability) === 100 ? 'WON' : (body.status || 'OPEN');
 
   const deal = await prisma.deal.create({
     data: {
@@ -43,11 +48,12 @@ export async function POST(request: NextRequest) {
 
   let autoOrderCreated = false;
   if (deal.probability === 100) {
+    const orderNumber = await generateOrderNumber(deal.customerId);
     await prisma.order.create({
       data: {
         dealId: deal.id,
         customerId: deal.customerId,
-        orderNumber: deal.quotationNo || `ORD-${Date.now()}`,
+        orderNumber,
         openDate: deal.openDate,
         closedDate: deal.projectClosedDate || new Date(),
         probability: 100,
