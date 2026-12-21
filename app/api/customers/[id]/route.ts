@@ -26,8 +26,8 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         prefix: body.prefix || null,
         pic: primaryContact?.name || body.pic || '',
         businessPhone: body.businessPhone || primaryContact?.phone || '',
-        email: body.email,
         address: body.address || '',
+        role: body.role || '',
         contacts: {
           create: contacts.map((c: any) => ({
             name: c.name,
