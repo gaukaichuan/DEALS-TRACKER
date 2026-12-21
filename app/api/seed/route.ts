@@ -10,11 +10,6 @@ export async function POST() {
     const c4 = await prisma.customer.create({ data: { companyName: 'Innovate Systems', pic: 'Sarah Lee', businessPhone: '+60166778899', email: 'sarah@innovate.com', address: 'Selangor, Malaysia' } });
     const c5 = await prisma.customer.create({ data: { companyName: 'Nexus Digital', pic: 'Mike Tan', businessPhone: '+60177889900', email: 'mike@nexus.com', address: 'KL, Malaysia' } });
 
-    await prisma.employee.createMany({ data: [
-      { name: 'Jackson Kai', department: 'Sales Management', email: 'jackson@crm.com', mobilePhone: '+60100000001', address: 'HQ' },
-      { name: 'Sales Team A', department: 'Sales', email: 'teamA@crm.com', mobilePhone: '+60100000002', address: 'HQ' }
-    ]});
-
     const demoFile = 'https://example.com/sample-proposal.pdf';
     const today = new Date();
 
