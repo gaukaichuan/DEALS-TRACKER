@@ -4,11 +4,11 @@ const prisma = new PrismaClient();
 
 export async function POST() {
   try {
-    const c1 = await prisma.customer.create({ data: { companyName: 'Acme Corporation', prefix: 'ACM', pic: 'John Doe', businessPhone: '+60123456789', email: '', address: 'KL, Malaysia', role: 'Procurement Manager' } });
-    const c2 = await prisma.customer.create({ data: { companyName: 'TechStart Inc.', prefix: 'TCH', pic: 'Jane Smith', businessPhone: '+60198765432', email: '', address: 'Penang, Malaysia', role: 'IT Director' } });
-    const c3 = await prisma.customer.create({ data: { companyName: 'Global Solutions Ltd', prefix: 'GSL', pic: 'Ali Baba', businessPhone: '+601122334455', email: '', address: 'Johor, Malaysia', role: 'Operations Head' } });
-    const c4 = await prisma.customer.create({ data: { companyName: 'Innovate Systems', prefix: 'INS', pic: 'Sarah Lee', businessPhone: '+60166778899', email: '', address: 'Selangor, Malaysia', role: 'Finance Lead' } });
-    const c5 = await prisma.customer.create({ data: { companyName: 'Nexus Digital', prefix: 'NXD', pic: 'Mike Tan', businessPhone: '+60177889900', email: '', address: 'KL, Malaysia', role: 'Marketing Head' } });
+    const c1 = await prisma.customer.create({ data: { companyName: 'Acme Corporation', prefix: 'ACM', pic: 'John Doe', businessPhone: '+60123456789', address: 'KL, Malaysia', role: 'Procurement Manager' } });
+    const c2 = await prisma.customer.create({ data: { companyName: 'TechStart Inc.', prefix: 'TCH', pic: 'Jane Smith', businessPhone: '+60198765432', address: 'Penang, Malaysia', role: 'IT Director' } });
+    const c3 = await prisma.customer.create({ data: { companyName: 'Global Solutions Ltd', prefix: 'GSL', pic: 'Ali Baba', businessPhone: '+601122334455', address: 'Johor, Malaysia', role: 'Operations Head' } });
+    const c4 = await prisma.customer.create({ data: { companyName: 'Innovate Systems', prefix: 'INS', pic: 'Sarah Lee', businessPhone: '+60166778899', address: 'Selangor, Malaysia', role: 'Finance Lead' } });
+    const c5 = await prisma.customer.create({ data: { companyName: 'Nexus Digital', prefix: 'NXD', pic: 'Mike Tan', businessPhone: '+60177889900', address: 'KL, Malaysia', role: 'Marketing Head' } });
 
     const demoFile = 'https://example.com/sample-proposal.pdf';
     const today = new Date();
