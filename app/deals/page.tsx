@@ -29,7 +29,7 @@ export default function DealsPage() {
         setCustomers(Array.isArray(customersData) ? customersData : []);
       })
       .catch(console.error)
-      .finally(() => setIsLoading(false)); // ✅ Fix: Always stops loading spinner
+      .finally(() => setIsLoading(false));
   }, []);
 
   const generateQuotationNo = () => {
@@ -47,7 +47,7 @@ export default function DealsPage() {
     setOriginalStatus(deal.status || 'OPEN');
     setFormData({
       customerId: deal.customerId, openDate: toDateInput(deal.openDate), projectStartDate: toDateInput(deal.projectStartDate),
-      projectClosedDate: toDateInput(deal.projectClosedDate), projectDuration: deal.projectDuration || '',
+      projectClosedDate: toDateInput(deal.projectClosedDate), projectDuration: deal.projectDuration ? String(deal.projectDuration) : '',
       probability: String(deal.probability), estimatedRevenue: String(deal.estimatedRevenue),
       quotationSent: deal.quotationSent, tender: deal.tender || false,
       agent: deal.agent || '', partner: deal.partner || '', description: deal.description || '',
@@ -190,7 +190,17 @@ export default function DealsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Project Start Date *</label><input type="date" required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectStartDate} onChange={e => setFormData({...formData, projectStartDate: e.target.value})} /></div>
                 <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Deal Closed Date</label><input type="date" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectClosedDate} onChange={e => setFormData({...formData, projectClosedDate: e.target.value})} /></div>
-                <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Project Duration <span className="text-slate-400 normal-case">(free text)</span></label><input type="text" disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})} placeholder="e.g. 3 months, 90 days" /></div>
+                
+                {/* ✅ Project Duration Dropdown (1-12 Months) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Project Duration (Months) *</label>
+                  <select required disabled={isReadOnly} className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white ${isReadOnly ? 'opacity-60 cursor-not-allowed' : ''}`} value={formData.projectDuration} onChange={e => setFormData({...formData, projectDuration: e.target.value})}>
+                    <option value="">Select duration...</option>
+                    {[1,2,3,4,5,6,7,8,9,10,11,12].map(num => (
+                      <option key={num} value={num}>{num} Month{num > 1 ? 's' : ''}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="flex flex-wrap gap-4 mt-3 pt-3 border-t border-slate-200 text-xs text-slate-500">
                 <span>📅 Deal Start: <strong className="text-slate-700">{formData.openDate || todayStr}</strong></span>
@@ -265,7 +275,7 @@ export default function DealsPage() {
                       <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono">{deal.quotationNo || '-'}</td>
                       <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(deal.status)}`}>{deal.status}</span></td>
                       <td className="px-6 py-4"><div className="flex items-center gap-2"><div className="w-12 bg-slate-100 rounded-full h-1.5 overflow-hidden"><div className={`h-1.5 rounded-full ${deal.probability >= 90 ? 'bg-emerald-500' : deal.probability >= 50 ? 'bg-amber-500' : deal.probability === 0 ? 'bg-rose-500' : 'bg-slate-400'}`} style={{ width: `${deal.probability}%` }}></div></div><span className="text-xs font-semibold text-slate-700 w-8">{deal.probability}%</span></div></td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{deal.projectDuration || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{deal.projectDuration ? `${deal.projectDuration} Month${deal.projectDuration > 1 ? 's' : ''}` : '-'}</td>
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(deal.estimatedRevenue).toLocaleString()}</td>
                       <td className="px-6 py-4 text-sm font-bold text-emerald-700 bg-emerald-50/30">RM {Math.round(weightedRev).toLocaleString()}</td>
                       <td className="px-6 py-4">{deal.tender ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">🏛️ Tender</span> : <span className="text-slate-400">-</span>}</td>
@@ -290,7 +300,7 @@ export default function DealsPage() {
                 <MetricBox label="Probability" value={`${selectedDeal.probability}%`} color="text-blue-600" />
                 <MetricBox label="Est. Revenue" value={`RM ${Number(selectedDeal.estimatedRevenue).toLocaleString()}`} color="text-emerald-600" />
                 <MetricBox label="Weighted" value={`RM ${Math.round((Number(selectedDeal.probability)/100)*Number(selectedDeal.estimatedRevenue)).toLocaleString()}`} color="text-emerald-700" />
-                <MetricBox label="Duration" value={selectedDeal.projectDuration || '-'} color="text-slate-700" />
+                <MetricBox label="Duration" value={selectedDeal.projectDuration ? `${selectedDeal.projectDuration} Month${selectedDeal.projectDuration > 1 ? 's' : ''}` : '-'} color="text-slate-700" />
               </div>
               {(selectedDeal.status === 'LOST' || selectedDeal.status === 'CANCEL') && (
                 <div className="p-4 bg-rose-50 rounded-lg border border-rose-200 space-y-3">
