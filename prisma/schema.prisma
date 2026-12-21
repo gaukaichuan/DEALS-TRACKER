@@ -25,6 +25,7 @@ model Customer {
   businessPhone String
   address       String
   role          String    @default("")
+  country       String?   @db.VarChar(100)
   customData    Json      @default("{}")
   deals         Deal[]
   orders        Order[]
