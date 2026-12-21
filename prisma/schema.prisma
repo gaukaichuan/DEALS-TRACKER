@@ -7,14 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Employee {
+model Discipline {
   id          String   @id @default(cuid())
-  name        String
-  department  String
-  email       String   @unique
-  mobilePhone String
-  address     String
-  customData  Json     @default("{}")
+  title       String
+  leaderName  String
+  code        String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
