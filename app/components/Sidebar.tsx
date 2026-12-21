@@ -27,7 +27,7 @@ export default function Sidebar() {
 
   const navItems = [
     { href: '/', icon: '📊', label: 'Dashboard' },
-    { href: '/employees', icon: '👥', label: 'Employees' },
+    { href: '/discipline', icon: '🎯', label: 'Discipline' },
     { href: '/customers', icon: '🏢', label: 'Customers' },
     { href: '/deals', icon: '💼', label: 'Deals' },
     { href: '/orders', icon: '📦', label: 'Orders' },
@@ -58,23 +58,10 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Admin Tools - Always visible at bottom */}
       <div className="p-4 border-t border-slate-800 space-y-2">
-        <button
-          onClick={handleSeed}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition"
-        >
-          ⚡ Load Sample Data
-        </button>
-        <button
-          onClick={handleClear}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition"
-        >
-          🗑️ Clear All Data
-        </button>
-        <div className="text-xs text-slate-600 text-center mt-3">
-          © 2026 Deals Tracker
-        </div>
+        <button onClick={handleSeed} className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition">⚡ Load Sample Data</button>
+        <button onClick={handleClear} className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition">🗑️ Clear All Data</button>
+        <div className="text-xs text-slate-600 text-center mt-3">© 2026 Deals Tracker</div>
       </div>
     </aside>
   );
