@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
-const prisma = new PrismaClient();
+
+async function generateOrderNumber(customerId: string): Promise<string> {
+  const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+  if (!customer) return `ORD-${Date.now()}`;
+  const prefix = customer.prefix || 'ORD';
+  const count = await prisma.order.count({ where: { customerId } });
+  return `${prefix}-${String(count + 1).padStart(3, '0')}`;
+}
 
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -42,7 +49,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
           where: { dealId: updated.id },
           data: {
             customerId: updated.customerId,
-            orderNumber: existingOrder.orderNumber, // keep existing number
+            orderNumber: existingOrder.orderNumber,
             openDate: updated.openDate,
             closedDate: updated.projectClosedDate || new Date(),
             totalValue: updated.estimatedRevenue,
@@ -78,14 +85,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   } catch (error) {
     return NextResponse.json({ error: 'Failed to update deal' }, { status: 500 });
   }
-}
-
-async function generateOrderNumber(customerId: string): Promise<string> {
-  const customer = await prisma.customer.findUnique({ where: { id: customerId } });
-  if (!customer) return `ORD-${Date.now()}`;
-  const prefix = customer.prefix || 'ORD';
-  const count = await prisma.order.count({ where: { customerId } });
-  return `${prefix}-${String(count + 1).padStart(3, '0')}`;
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
