@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
           openDate: openDate,
           projectStartDate: projectStartDate,
           projectClosedDate: (row['Deal Closed Date'] || row.projectClosedDate) ? new Date(row['Deal Closed Date'] || row.projectClosedDate) : null, 
-          projectDuration: row['Project Duration'] || row.projectDuration || null,
+          projectDuration: row['Project Duration (Months)'] || row.projectDuration ? parseInt(row['Project Duration (Months)'] || row.projectDuration) : null,
           lastMutationDate: new Date(),
           probability: parseInt(row.Probability || row.probability) || 0, 
           estimatedRevenue: parseFloat(row['Estimated Revenue'] || row.estimatedRevenue) || 0, 
