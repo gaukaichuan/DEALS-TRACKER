@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
           pic: row.PIC || row.pic || '', 
           businessPhone: row['Business Phone'] || row.businessPhone || '', 
           role: row['Role of PIC'] || row.role || '',
+          country: row.Country || row.country || null,
           address: row.Address || row.address || '' 
         } 
       });
