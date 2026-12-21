@@ -9,12 +9,13 @@ export async function GET() {
     include: { contacts: true },
     orderBy: { createdAt: 'desc' }
   });
-  const headers = ['Company Name', 'Primary Contact (PIC)', 'Business Phone', 'Email', 'Address', 'Total Contacts'];
+  const headers = ['Company Name', 'Prefix', 'Primary Contact (PIC)', 'Role of PIC', 'Business Phone', 'Address', 'Total Contacts'];
   const rows = customers.map(c => [
     c.companyName,
+    c.prefix || '',
     c.pic || '',
+    c.role || '',
     c.businessPhone || '',
-    c.email || '',
     c.address || '',
     c.contacts?.length || 0
   ]);
