@@ -7,29 +7,17 @@ export const dynamic = 'force-dynamic';
 async function generateOrderNumber(customerId: string): Promise<string> {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } });
   if (!customer) return `ORD-001`;
-
   const prefix = customer.prefix || 'ORD';
-  const count = await prisma.order.count({
-    where: { orderNumber: { startsWith: prefix + '-' } }
-  });
-
+  const count = await prisma.order.count({ where: { orderNumber: { startsWith: prefix + '-' } } });
   return `${prefix}-${String(count + 1).padStart(3, '0')}`;
 }
 
 export async function GET() {
   try {
-    // Try to load deals with customer details
-    const deals = await prisma.deal.findMany({ 
-      include: { customer: true }, 
-      orderBy: { createdAt: 'desc' } 
-    });
+    const deals = await prisma.deal.findMany({ include: { customer: true }, orderBy: { createdAt: 'desc' } });
     return NextResponse.json(deals);
   } catch (error) {
-    console.error("Relation error detected. Loading deals without customer data to prevent crash...", error);
-    // Fallback: If a deal is "orphaned" (missing customer), load them anyway so the page doesn't break
-    const deals = await prisma.deal.findMany({ 
-      orderBy: { createdAt: 'desc' } 
-    });
+    const deals = await prisma.deal.findMany({ orderBy: { createdAt: 'desc' } });
     return NextResponse.json(deals);
   }
 }
@@ -47,7 +35,7 @@ export async function POST(request: NextRequest) {
       openDate: body.openDate ? new Date(body.openDate) : new Date(),
       projectStartDate: body.projectStartDate ? new Date(body.projectStartDate) : new Date(),
       projectClosedDate: body.projectClosedDate ? new Date(body.projectClosedDate) : null,
-      projectDuration: body.projectDuration || null,
+      projectDuration: body.projectDuration ? parseInt(body.projectDuration) : null,
       lastMutationDate: new Date(),
       probability: parseInt(body.probability) || 0,
       estimatedRevenue: parseFloat(body.estimatedRevenue) || 0,
