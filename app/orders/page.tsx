@@ -4,25 +4,32 @@ import { useState, useEffect } from 'react';
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [disciplines, setDisciplines] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    customerId: '', openDate: '', closedDate: '',
-    probability: '100', totalValue: '', description: '',
+    customerId: '', disciplineId: '', agent: '', partner: '',
+    openDate: '', closedDate: '', probability: '100', totalValue: '', description: '',
     orderNumber: '', attachmentName: '', attachmentData: ''
   });
 
   useEffect(() => {
-    Promise.all([fetch('/api/orders').then(res => res.json()), fetch('/api/customers').then(res => res.json())])
-      .then(([ordersData, customersData]) => {
+    Promise.all([
+      fetch('/api/orders').then(res => res.json()), 
+      fetch('/api/customers').then(res => res.json()),
+      fetch('/api/disciplines').then(res => res.json())
+    ])
+      .then(([ordersData, customersData, disciplinesData]) => {
         setOrders(Array.isArray(ordersData) ? ordersData : []);
         setCustomers(Array.isArray(customersData) ? customersData : []);
+        setDisciplines(Array.isArray(disciplinesData) ? disciplinesData : []);
+        setIsLoading(false);
       })
       .catch(console.error)
-      .finally(() => setIsLoading(false)); // ✅ Fix: Always stops loading spinner
+      .finally(() => setIsLoading(false));
   }, []);
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
@@ -52,7 +59,11 @@ export default function OrdersPage() {
   const openEdit = (order: any) => {
     setEditingId(order.id);
     setFormData({
-      customerId: order.customerId, openDate: toDateInput(order.openDate), closedDate: toDateInput(order.closedDate),
+      customerId: order.customerId, 
+      disciplineId: order.disciplineId || '',
+      agent: order.agent || '',
+      partner: order.partner || '',
+      openDate: toDateInput(order.openDate), closedDate: toDateInput(order.closedDate),
       probability: String(order.probability), totalValue: String(order.totalValue),
       description: order.description || '', orderNumber: order.orderNumber || '', attachmentName: order.attachmentName || '', attachmentData: order.attachmentData || '',
     });
@@ -61,7 +72,7 @@ export default function OrdersPage() {
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({ customerId: '', openDate: '', closedDate: '', probability: '100', totalValue: '', description: '', orderNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', disciplineId: '', agent: '', partner: '', openDate: '', closedDate: '', probability: '100', totalValue: '', description: '', orderNumber: '', attachmentName: '', attachmentData: '' });
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -77,26 +88,13 @@ export default function OrdersPage() {
       if (res.ok) setOrders([await res.json(), ...orders]); else { alert('Failed to save order.'); return; }
     }
     setShowForm(false); setEditingId(null);
-    setFormData({ customerId: '', openDate: '', closedDate: '', probability: '100', totalValue: '', description: '', orderNumber: '', attachmentName: '', attachmentData: '' });
+    setFormData({ customerId: '', disciplineId: '', agent: '', partner: '', openDate: '', closedDate: '', probability: '100', totalValue: '', description: '', orderNumber: '', attachmentName: '', attachmentData: '' });
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this order?')) return;
     const res = await fetch(`/api/orders/${id}`, { method: 'DELETE' });
     if (res.ok) { setOrders(orders.filter(o => o.id !== id)); setSelectedOrder(null); }
-  };
-
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    const Papa = (await import('papaparse')).default;
-    Papa.parse(file, { header: true, skipEmptyLines: true, complete: async (results) => {
-      if (confirm(`Import ${results.data.length} orders?`)) {
-        const res = await fetch('/api/orders/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: results.data }) });
-        const r = await res.json();
-        alert(`✅ Success: ${r.success}\n❌ Failed: ${r.failed}\n${r.errors?.slice(0,5).join('\n') || ''}`);
-        window.location.reload();
-      }
-    }});
   };
 
   const calculateDuration = (opened: string, closed: string | null) => {
@@ -118,7 +116,6 @@ export default function OrdersPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <a href="/api/orders/export" download="orders.csv" className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition">📥 Export</a>
-          <label className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer">📤 Import<input type="file" accept=".csv" className="hidden" onChange={handleImport} /></label>
           <button onClick={openNew} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition">+ New Order</button>
         </div>
       </div>
@@ -139,6 +136,31 @@ export default function OrdersPage() {
                 <option value="">Select...</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.companyName}{c.prefix ? ` (${c.prefix})` : ''}</option>)}
               </select>
             </div>
+            
+            {/* ✅ Discipline Dropdown */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Discipline</label>
+              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.disciplineId || ''} onChange={e => setFormData({...formData, disciplineId: e.target.value})}>
+                <option value="">Select Discipline...</option>
+                {disciplines.map((d: any) => <option key={d.id} value={d.id}>{d.title} ({d.code})</option>)}
+              </select>
+            </div>
+
+            {/* ✅ Agent Dropdown (from customers list) */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Agent <span className="text-slate-400 normal-case">(optional)</span></label>
+              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.agent} onChange={e => setFormData({...formData, agent: e.target.value})}>
+                <option value="">Select agent...</option>
+                {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
+              </select>
+            </div>
+
+            {/* ✅ Partner Dropdown (from customers list) */}
+            <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Partner <span className="text-slate-400 normal-case">(optional)</span></label>
+              <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" value={formData.partner} onChange={e => setFormData({...formData, partner: e.target.value})}>
+                <option value="">Select partner...</option>
+                {customers.map((c: any) => <option key={c.id} value={c.companyName}>{c.companyName}</option>)}
+              </select>
+            </div>
+
             <div className="space-y-1.5"><label className="text-xs font-semibold text-slate-500 uppercase">Order Number <span className="text-slate-400 normal-case">(auto from prefix)</span></label>
               <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-mono font-bold" value={formData.orderNumber} onChange={e => setFormData({...formData, orderNumber: e.target.value})} placeholder="Auto-generated from customer prefix" />
             </div>
@@ -161,20 +183,22 @@ export default function OrdersPage() {
             <thead className="bg-slate-50"><tr>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Customer</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Order #</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Duration</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Discipline</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Agent</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Partner</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Total Value</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">File</th>
               <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Status</th>
             </tr></thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {orders.length === 0 ? (<tr><td colSpan={6} className="px-6 py-12 text-center text-slate-500">No orders found.</td></tr>) : (
+              {orders.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500">No orders found.</td></tr>) : (
                 orders.map((order) => (
                   <tr key={order.id} className="hover:bg-blue-50 cursor-pointer" onClick={() => setSelectedOrder(order)}>
-                    <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{order.customer?.companyName || 'Unknown'}</div>{order.description && <div className="text-xs text-slate-500 truncate max-w-[200px]">{order.description}</div>}</td>
+                    <td className="px-6 py-4"><div className="text-sm font-semibold text-slate-900">{order.customer?.companyName || 'Unknown'}</div></td>
                     <td className="px-6 py-4 text-sm text-slate-600 font-medium font-mono font-bold">{order.orderNumber || '-'}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{calculateDuration(order.openDate, order.closedDate)}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{order.discipline?.title || <span className="text-slate-400">-</span>}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{order.agent || <span className="text-slate-400">-</span>}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{order.partner || <span className="text-slate-400">-</span>}</td>
                     <td className="px-6 py-4 text-sm font-semibold text-slate-900">RM {Number(order.totalValue).toLocaleString()}</td>
-                    <td className="px-6 py-4 text-sm">{order.attachmentName ? <a href={order.attachmentData} download={order.attachmentName} onClick={(e) => e.stopPropagation()} className="text-blue-600 hover:underline">📎 {order.attachmentName.length > 15 ? order.attachmentName.substring(0,15)+'...' : order.attachmentName}</a> : <span className="text-slate-400">-</span>}</td>
                     <td className="px-6 py-4">{order.closedDate ? <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">✅ Closed</span> : <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-amber-50 text-amber-700 border-amber-200">⏳ Open</span>}</td>
                   </tr>
                 ))
@@ -199,11 +223,13 @@ export default function OrdersPage() {
                 <MetricBox label="Status" value={selectedOrder.closedDate ? 'Closed' : 'Open'} color={selectedOrder.closedDate ? 'text-emerald-600' : 'text-amber-600'} />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <DetailRow label="Discipline" value={selectedOrder.discipline?.title ? `${selectedOrder.discipline.title} (${selectedOrder.discipline.code})` : '-'} />
+                <DetailRow label="Agent" value={selectedOrder.agent || '-'} />
+                <DetailRow label="Partner" value={selectedOrder.partner || '-'} />
                 <DetailRow label="Open Date" value={new Date(selectedOrder.openDate).toLocaleDateString()} />
                 <DetailRow label="Closed Date" value={selectedOrder.closedDate ? new Date(selectedOrder.closedDate).toLocaleDateString() : 'Not closed yet'} />
               </div>
               {selectedOrder.description && <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Description</h4><p className="text-sm text-slate-700 bg-slate-50 p-4 rounded-lg border border-slate-200">{selectedOrder.description}</p></div>}
-              <div><h4 className="text-xs font-bold text-slate-500 uppercase mb-2">Attachment</h4>{selectedOrder.attachmentName ? (<a href={selectedOrder.attachmentData} download={selectedOrder.attachmentName} className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100"><div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-2xl">📎</div><div className="flex-1"><p className="font-semibold text-blue-900">{selectedOrder.attachmentName}</p><p className="text-xs text-blue-600">Click to download</p></div><button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Download</button></a>) : (<p className="text-sm text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-lg p-4">No file attached.</p>)}</div>
             </div>
             <div className="shrink-0 border-t border-slate-200 p-6 flex justify-between bg-white rounded-b-2xl">
               <button onClick={() => handleDelete(selectedOrder.id)} className="px-5 py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700">🗑️ Delete Order</button>
