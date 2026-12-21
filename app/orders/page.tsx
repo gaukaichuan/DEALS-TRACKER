@@ -20,9 +20,9 @@ export default function OrdersPage() {
       .then(([ordersData, customersData]) => {
         setOrders(Array.isArray(ordersData) ? ordersData : []);
         setCustomers(Array.isArray(customersData) ? customersData : []);
-        setIsLoading(false);
       })
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => setIsLoading(false)); // ✅ Fix: Always stops loading spinner
   }, []);
 
   const toDateInput = (d: any) => d ? new Date(d).toISOString().split('T')[0] : '';
@@ -37,7 +37,6 @@ export default function OrdersPage() {
     }
   };
 
-  // ✅ Auto-fetch next order number when customer changes
   const handleCustomerChange = async (customerId: string) => {
     const newData = { ...formData, customerId };
     if (customerId && !editingId) {
