@@ -27,9 +27,9 @@ export default function DealsPage() {
       .then(([dealsData, customersData]) => {
         setDeals(Array.isArray(dealsData) ? dealsData : []);
         setCustomers(Array.isArray(customersData) ? customersData : []);
-        setIsLoading(false);
       })
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => setIsLoading(false)); // ✅ Fix: Always stops loading spinner
   }, []);
 
   const generateQuotationNo = () => {
@@ -83,14 +83,12 @@ export default function DealsPage() {
       if (res.ok) { 
         const u = await res.json(); 
         setDeals(deals.map(d => d.id === u.id ? u : d));
-        // ✅ Alerts removed here
       } else { alert('Failed to update deal.'); return; }
     } else {
       const res = await fetch('/api/deals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) {
         const newDeal = await res.json();
         setDeals([newDeal, ...deals]);
-        // ✅ Alerts removed here
       } else { alert('Failed to save deal.'); return; }
     }
     setShowForm(false); setEditingId(null);
