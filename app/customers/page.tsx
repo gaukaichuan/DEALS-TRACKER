@@ -10,14 +10,27 @@ interface Contact {
   isPrimary: boolean;
 }
 
+// ✅ List of countries for the dropdown
+const countries = [
+  "Malaysia", "Singapore", "Indonesia", "Thailand", "Vietnam", "Philippines", "Brunei",
+  "United States", "United Kingdom", "Australia", "New Zealand", "Canada",
+  "China", "Japan", "South Korea", "India",
+  "Germany", "France", "Italy", "Spain", "Netherlands",
+  "United Arab Emirates", "Saudi Arabia", "Qatar",
+  "Brazil", "Mexico", "Argentina",
+  "South Africa", "Nigeria", "Egypt",
+  "Other"
+];
+
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  // ✅ Added country to form data
   const [formData, setFormData] = useState({
-    companyName: '', prefix: '', businessPhone: '', role: '', address: ''
+    companyName: '', prefix: '', businessPhone: '', role: '', address: '', country: ''
   });
   const [contacts, setContacts] = useState<Contact[]>([]);
 
@@ -31,7 +44,7 @@ export default function CustomersPage() {
 
   const openNew = () => {
     setEditingId(null);
-    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '', country: '' });
     setContacts([{ name: '', phone: '', email: '', position: '', isPrimary: true }]);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -44,7 +57,8 @@ export default function CustomersPage() {
       prefix: customer.prefix || '',
       businessPhone: customer.businessPhone || '',
       role: customer.role || '',
-      address: customer.address || ''
+      address: customer.address || '',
+      country: customer.country || '' // ✅ Added
     });
     if (customer.contacts && customer.contacts.length > 0) {
       setContacts(customer.contacts);
@@ -58,7 +72,7 @@ export default function CustomersPage() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
-    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '' });
+    setFormData({ companyName: '', prefix: '', businessPhone: '', role: '', address: '', country: '' });
     setContacts([]);
   };
 
@@ -150,9 +164,26 @@ export default function CustomersPage() {
                   <label className="text-xs font-semibold text-slate-500 uppercase">Role of PIC</label>
                   <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} placeholder="e.g. Procurement Manager" />
                 </div>
-                <div className="space-y-1.5 md:col-span-2">
+                
+                {/* ✅ Country Dropdown */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Country</label>
+                  <select className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.country} onChange={e => setFormData({...formData, country: e.target.value})}>
+                    <option value="">Select Country...</option>
+                    {countries.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+
+                {/* ✅ Address Textarea (3 lines) */}
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500 uppercase">Address</label>
-                  <input type="text" className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="KL, Malaysia" />
+                  <textarea 
+                    rows={3} 
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white resize-none" 
+                    value={formData.address} 
+                    onChange={e => setFormData({...formData, address: e.target.value})} 
+                    placeholder="Enter full address..." 
+                  />
                 </div>
               </div>
             </div>
@@ -208,6 +239,7 @@ export default function CustomersPage() {
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50"><tr>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Company</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Country</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Prefix</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Primary Contact</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Role of PIC</th>
@@ -216,10 +248,11 @@ export default function CustomersPage() {
                 <th className="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase">Actions</th>
               </tr></thead>
               <tbody className="bg-white divide-y divide-slate-100">
-                {customers.length === 0 ? (<tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500">No customers found. Click "+ New Customer" to add one.</td></tr>) : (
+                {customers.length === 0 ? (<tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500">No customers found. Click "+ New Customer" to add one.</td></tr>) : (
                   customers.map((customer) => (
                     <tr key={customer.id} className="hover:bg-blue-50 transition">
                       <td className="px-6 py-4 text-sm font-semibold text-slate-900">{customer.companyName}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{customer.country || <span className="text-slate-400">-</span>}</td>
                       <td className="px-6 py-4 text-sm font-mono font-bold text-slate-700">{customer.prefix || <span className="text-slate-400">-</span>}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.pic || '-'}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{customer.role || '-'}</td>
