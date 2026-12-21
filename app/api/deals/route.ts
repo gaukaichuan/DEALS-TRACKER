@@ -65,8 +65,8 @@ export async function POST(request: NextRequest) {
           closedDate: deal.projectClosedDate || new Date(),
           probability: 100,
           totalValue: deal.estimatedRevenue,
-          agent: deal.agent,
-          partner: deal.partner,
+          agent: deal.agent,        // ✅ Copied from deal
+          partner: deal.partner,    // ✅ Copied from deal
           description: deal.description || `Order from deal ${deal.quotationNo || deal.id}`,
           attachmentName: deal.attachmentPath || null,
         }
