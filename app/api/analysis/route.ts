@@ -1,134 +1,90 @@
-'use client';
-import { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, Legend } from 'recharts';
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
 
-export default function AnalysisPage() {
-  const [data, setData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export const dynamic = 'force-dynamic';
 
-  useEffect(() => {
-    fetch('/api/analysis')
-      .then(res => res.json())
-      .then(data => { setData(data); setIsLoading(false); })
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, []);
+export async function GET() {
+  try {
+    const deals = await prisma.deal.findMany({ include: { customer: true } });
+    const orders = await prisma.order.findMany();
 
-  if (isLoading) return (<div className="flex flex-col items-center justify-center h-64 gap-3"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-sm text-slate-500">Loading Analysis...</p></div>);
-  if (!data) return <div className="p-6 text-red-600">Failed to load data.</div>;
+    const openDeals = deals.filter(d => d.status === 'OPEN');
+    const wonDeals = deals.filter(d => d.status === 'WON');
+    const lostDeals = deals.filter(d => d.status === 'LOST');
+    const cancelDeals = deals.filter(d => d.status === 'CANCEL');
 
-  const { kpis, pipelineByStage, monthlyForecast, dealsByAgent, winLossData } = data;
-  const formatRM = (val: number) => `RM ${val.toLocaleString()}`;
+    // 1. KPI Metrics
+    const totalPipeline = openDeals.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+    const weightedForecast = openDeals.reduce((s, d) => s + (Number(d.probability || 0) / 100) * Number(d.estimatedRevenue || 0), 0);
+    const terminalDeals = wonDeals.length + lostDeals.length + cancelDeals.length;
+    const winRate = terminalDeals ? Math.round((wonDeals.length / terminalDeals) * 100) : 0;
+    const avgDealSize = openDeals.length ? Math.round(totalPipeline / openDeals.length) : 0;
 
-  return (
-    <div className="space-y-6 bg-slate-50 min-h-screen p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">📊 Sales Analysis & Forecast</h1>
-        <p className="text-slate-500 text-sm mt-1">Real-time business intelligence and monthly revenue recognition.</p>
-      </div>
+    // 2. Pipeline by Stage (Funnel)
+    const stages = [1, 5, 10, 25, 50, 75, 90];
+    const stageLabels: Record<number, string> = { 1: 'New Lead', 5: 'RFI', 10: 'Survey', 25: 'RFQ/Tender', 50: 'Tech Clarify', 75: 'Techno-com', 90: 'Verbal' };
+    const pipelineByStage = stages.map(p => {
+      const list = openDeals.filter(d => Number(d.probability) === p);
+      const unweighted = list.reduce((s, d) => s + Number(d.estimatedRevenue || 0), 0);
+      const weighted = list.reduce((s, d) => s + (p / 100) * Number(d.estimatedRevenue || 0), 0);
+      return { stage: stageLabels[p], unweighted: Math.round(unweighted), weighted: Math.round(weighted), count: list.length };
+    });
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <KpiCard label="Unweighted Pipeline" value={formatRM(kpis.totalPipeline)} sub="Total potential value" color="blue" />
-        <KpiCard label="Weighted Forecast" value={formatRM(kpis.weightedForecast)} sub="Realistic expected revenue" color="emerald" />
-        <KpiCard label="Win Rate" value={`${kpis.winRate}%`} sub="Closed deals" color="violet" />
-        <KpiCard label="Avg Deal Size" value={formatRM(kpis.avgDealSize)} sub="Unweighted average" color="amber" />
-        <KpiCard label="Open Deals" value={kpis.openCount} sub="Active in pipeline" color="blue" />
-        <KpiCard label="Won Deals" value={kpis.wonCount} sub="Successfully closed" color="emerald" />
-      </div>
+    // 3. Monthly Revenue Recognition (Spread value over project duration)
+    const forecastByMonth: Record<string, { unweighted: number; weighted: number }> = {};
+    
+    openDeals.forEach(d => {
+      const duration = Number(d.projectDuration) || 1;
+      const startDate = new Date(d.projectStartDate);
+      
+      const monthlyUnweighted = Number(d.estimatedRevenue || 0) / duration;
+      const monthlyWeighted = monthlyUnweighted * (Number(d.probability || 0) / 100);
 
-      {/* Row 1: Monthly Revenue Recognition + Win/Loss */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-700 mb-4">📈 Monthly Revenue Recognition (Spread over Duration)</h3>
-          <p className="text-xs text-slate-400 mb-4 -mt-3">Deal values are divided by project duration to show realistic monthly cash flow.</p>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlyForecast}>
-                <defs>
-                  <linearGradient id="colorUnweighted" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorWeighted" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `${v/1000}k`} />
-                <Tooltip formatter={(value: number) => formatRM(value)} />
-                <Legend />
-                <Area type="monotone" dataKey="unweighted" name="Unweighted (Total Potential)" stroke="#3b82f6" fillOpacity={1} fill="url(#colorUnweighted)" />
-                <Area type="monotone" dataKey="weighted" name="Weighted (Expected)" stroke="#10b981" fillOpacity={1} fill="url(#colorWeighted)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+      for (let i = 0; i < duration; i++) {
+        const currentDate = new Date(startDate);
+        currentDate.setMonth(startDate.getMonth() + i);
+        
+        const monthKey = currentDate.toLocaleString('default', { month: 'short', year: '2-digit' });
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-700 mb-4">🥧 Deal Status Distribution</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={winLossData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={5} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                  {winLossData.map((entry: any, index: number) => (<Cell key={`cell-${index}`} fill={entry.color} />))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
+        if (!forecastByMonth[monthKey]) forecastByMonth[monthKey] = { unweighted: 0, weighted: 0 };
+        forecastByMonth[monthKey].unweighted += monthlyUnweighted;
+        forecastByMonth[monthKey].weighted += monthlyWeighted;
+      }
+    });
 
-      {/* Row 2: Funnel (Full Width) */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-700 mb-4">🔻 Pipeline Funnel: Unweighted vs Weighted</h3>
-        <div className="h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={pipelineByStage} layout="vertical" margin={{ left: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis type="number" stroke="#64748b" fontSize={12} tickFormatter={(v) => `${v/1000}k`} />
-              <YAxis dataKey="stage" type="category" stroke="#64748b" fontSize={11} width={100} />
-              <Tooltip formatter={(value: number) => formatRM(value)} />
-              <Legend />
-              <Bar dataKey="unweighted" name="Unweighted" fill="#93c5fd" radius={[0, 4, 4, 0]} />
-              <Bar dataKey="weighted" name="Weighted" fill="#3b82f6" radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+    const monthlyForecast = Object.entries(forecastByMonth)
+      .map(([month, vals]) => ({ month, unweighted: Math.round(vals.unweighted), weighted: Math.round(vals.weighted) }))
+      .sort((a, b) => {
+        const dateA = new Date(a.month);
+        const dateB = new Date(b.month);
+        return dateA.getTime() - dateB.getTime();
+      });
 
-      {/* Row 3: Agent Performance */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-700 mb-4">🏅 Top Agents by Pipeline Value (Unweighted)</h3>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dealsByAgent}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="agent" stroke="#64748b" fontSize={12} />
-              <YAxis stroke="#64748b" fontSize={12} tickFormatter={(v) => `${v/1000}k`} />
-              <Tooltip formatter={(value: number) => formatRM(value)} />
-              <Bar dataKey="value" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
-  );
-}
+    // 4. Deals by Agent (Unweighted)
+    const byAgent: Record<string, number> = {};
+    openDeals.forEach(d => {
+      if (d.agent) byAgent[d.agent] = (byAgent[d.agent] || 0) + Number(d.estimatedRevenue || 0);
+    });
+    const dealsByAgent = Object.entries(byAgent).map(([agent, value]) => ({ agent, value: Math.round(value) })).sort((a, b) => b.value - a.value);
 
-function KpiCard({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
-  const map: Record<string, string> = {
-    blue: 'text-blue-600', emerald: 'text-emerald-600',
-    violet: 'text-violet-600', amber: 'text-amber-600',
-  };
-  return (
-    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</p>
-      <p className={`text-xl font-bold mt-1 ${map[color]}`}>{value}</p>
-      <p className="text-[10px] text-slate-400 mt-1">{sub}</p>
-    </div>
-  );
+    // 5. Win/Loss Pie Chart Data
+    const winLossData = [
+      { name: 'Won', value: wonDeals.length, color: '#10b981' },
+      { name: 'Lost', value: lostDeals.length, color: '#ef4444' },
+      { name: 'Cancelled', value: cancelDeals.length, color: '#64748b' },
+      { name: 'Open', value: openDeals.length, color: '#3b82f6' },
+    ].filter(d => d.value > 0);
+
+    return NextResponse.json({
+      kpis: { totalPipeline, weightedForecast, winRate, avgDealSize, openCount: openDeals.length, wonCount: wonDeals.length },
+      pipelineByStage,
+      monthlyForecast,
+      dealsByAgent,
+      winLossData
+    });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: 'Failed to load analysis' }, { status: 500 });
+  }
 }
