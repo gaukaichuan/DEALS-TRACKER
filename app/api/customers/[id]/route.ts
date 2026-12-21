@@ -17,13 +17,13 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     const contacts = body.contacts || [];
     const primaryContact = contacts.find((c: any) => c.isPrimary) || contacts[0];
 
-    // Delete existing contacts and recreate
     await prisma.contact.deleteMany({ where: { customerId: params.id } });
 
     const customer = await prisma.customer.update({
       where: { id: params.id },
       data: {
         companyName: body.companyName,
+        prefix: body.prefix || null,
         pic: primaryContact?.name || body.pic || '',
         businessPhone: body.businessPhone || primaryContact?.phone || '',
         email: body.email,
@@ -49,7 +49,6 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
 
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    // Contacts will be cascade-deleted via schema
     await prisma.customer.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (error) {
