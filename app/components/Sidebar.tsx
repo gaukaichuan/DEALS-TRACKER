@@ -27,6 +27,7 @@ export default function Sidebar() {
 
   const navItems = [
     { href: '/', icon: '📊', label: 'Dashboard' },
+    { href: '/analysis', icon: '📈', label: 'Analysis' },
     { href: '/discipline', icon: '🎯', label: 'Discipline' },
     { href: '/customers', icon: '🏢', label: 'Customers' },
     { href: '/deals', icon: '💼', label: 'Deals' },
