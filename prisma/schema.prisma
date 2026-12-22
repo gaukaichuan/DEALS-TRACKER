@@ -7,6 +7,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/* ============ DEALS TRACKER TABLES (must match exactly) ============ */
+
 model Discipline {
   id          String   @id @default(cuid())
   title       String
@@ -80,22 +82,75 @@ model Deal {
 }
 
 model Order {
-  id              String     @id @default(cuid())
+  id              String      @id @default(cuid())
   customerId      String
-  customer        Customer   @relation(fields: [customerId], references: [id])
+  customer        Customer    @relation(fields: [customerId], references: [id])
   disciplineId    String?
   discipline      Discipline? @relation(fields: [disciplineId], references: [id])
-  dealId          String?    @unique @db.VarChar(100)
-  orderNumber     String?    @db.VarChar(100)
+  dealId          String?     @unique @db.VarChar(100)
+  orderNumber     String?     @db.VarChar(100)
   openDate        DateTime
   closedDate      DateTime?
-  probability     Int        @default(100)
+  probability     Int         @default(100)
   totalValue      Float
-  agent           String?    @db.VarChar(200)
-  partner         String?    @db.VarChar(200)
-  description     String     @default("")
-  attachmentName  String?    @db.VarChar(500)
-  attachmentData  String?    @db.Text
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  agent           String?     @db.VarChar(200)
+  partner         String?     @db.VarChar(200)
+  description     String      @default("")
+  attachmentName  String?     @db.VarChar(500)
+  attachmentData  String?     @db.Text
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+/* ============ TIMESHEET PORTAL TABLES (new) ============ */
+
+model Project {
+  id        String      @id @default(cuid())
+  code      String      @unique
+  name      String
+  customer  String
+  tasks     Task[]
+  entries   TimeEntry[]
+  createdAt DateTime    @default(now())
+}
+
+model Task {
+  id        String      @id @default(cuid())
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  entries   TimeEntry[]
+}
+
+model Employee {
+  id         String      @id @default(cuid())
+  name       String
+  email      String      @unique
+  department String
+  hourlyRate Float       @default(0)
+  timesheets Timesheet[]
+  createdAt  DateTime    @default(now())
+}
+
+model Timesheet {
+  id         String      @id @default(cuid())
+  employeeId String
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+  weekStart  DateTime
+  status     String      @default("DRAFT")
+  entries    TimeEntry[]
+  createdAt  DateTime    @default(now())
+}
+
+model TimeEntry {
+  id          String    @id @default(cuid())
+  timesheetId String
+  timesheet   Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  taskId      String?
+  task        Task?     @relation(fields: [taskId], references: [id])
+  date        DateTime
+  hours       Float
+  description String?
 }
