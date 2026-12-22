@@ -123,13 +123,15 @@ model Task {
 }
 
 model Employee {
-  id         String      @id @default(cuid())
-  name       String
-  email      String      @unique
-  department String
-  hourlyRate Float       @default(0)
-  timesheets Timesheet[]
-  createdAt  DateTime    @default(now())
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  department   String
+  hourlyRate   Float       @default(0)
+  disciplineId String?
+  discipline   Discipline? @relation(fields: [disciplineId], references: [id])
+  timesheets   Timesheet[]
+  createdAt    DateTime    @default(now())
 }
 
 model Timesheet {
