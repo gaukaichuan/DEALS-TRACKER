@@ -7,7 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/* ============ DEALS TRACKER TABLES (must match exactly) ============ */
+// DEALS TRACKER TABLES
 
 model Discipline {
   id          String   @id @default(cuid())
@@ -102,7 +102,7 @@ model Order {
   updatedAt       DateTime    @updatedAt
 }
 
-/* ============ TIMESHEET PORTAL TABLES (new) ============ */
+// TIMESHEET PORTAL TABLES
 
 model Project {
   id        String      @id @default(cuid())
