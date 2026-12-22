@@ -106,13 +106,16 @@ model Order {
 // TIMESHEET PORTAL TABLES
 
 model Project {
-  id        String      @id @default(cuid())
-  code      String      @unique
-  name      String
-  customer  String
-  tasks     Task[]
-  entries   TimeEntry[]
-  createdAt DateTime    @default(now())
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  customer    String
+  discipline  String?
+  description String?
+  orderNumber String?     // Optional: links to Deals Tracker Order
+  tasks       Task[]
+  entries     TimeEntry[]
+  createdAt   DateTime    @default(now())
 }
 
 model Task {
