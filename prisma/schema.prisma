@@ -7,7 +7,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ==========================================
 // DEALS TRACKER TABLES
+// ==========================================
 
 model Discipline {
   id          String     @id @default(cuid())
@@ -15,7 +17,7 @@ model Discipline {
   leaderName  String
   code        String     @unique
   orders      Order[]
-  employees   Employee[]
+  employees   Employee[] // ✅ Links to Timesheet Employees
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 }
@@ -103,7 +105,9 @@ model Order {
   updatedAt       DateTime    @updatedAt
 }
 
-// TIMESHEET PORTAL TABLES
+// ==========================================
+// TIMESHEET TRACKER TABLES
+// ==========================================
 
 model Project {
   id          String      @id @default(cuid())
@@ -112,7 +116,7 @@ model Project {
   customer    String
   discipline  String?
   description String?
-  orderNumber String?     // Optional: links to Deals Tracker Order
+  orderNumber String?     // Optional: links to Deals Tracker Order Number
   tasks       Task[]
   entries     TimeEntry[]
   createdAt   DateTime    @default(now())
@@ -123,7 +127,7 @@ model Task {
   projectId String
   project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   name      String
-  entries   TimeEntry[]
+  entries   TimeEntry[] // ✅ Opposite relation for TimeEntry
 }
 
 model Employee {
