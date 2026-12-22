@@ -10,14 +10,14 @@ datasource db {
 // DEALS TRACKER TABLES
 
 model Discipline {
-  id          String    @id @default(cuid())
+  id          String     @id @default(cuid())
   title       String
   leaderName  String
-  code        String    @unique
+  code        String     @unique
   orders      Order[]
-  employees   Employee[] // ✅ Added this line
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  employees   Employee[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 }
 
 model Customer {
