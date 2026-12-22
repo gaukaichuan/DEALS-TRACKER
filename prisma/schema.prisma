@@ -131,7 +131,6 @@ model Employee {
   name         String
   email        String      @unique
   department   String
-  hourlyRate   Float       @default(0)
   disciplineId String?
   discipline   Discipline? @relation(fields: [disciplineId], references: [id])
   timesheets   Timesheet[]
